@@ -1,0 +1,376 @@
+import {creatures,skills,stages,xpFor} from './data.js?v=3';
+import {Run} from './run.js?v=3';
+import {View} from './view.js?v=3';
+import {canPlay} from './layout.js';
+import {MAX_SKILL_RANK,setupUpgrades,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=3';
+import {withRuby} from './ruby.js';
+
+const $=id=>document.getElementById(id);
+const key='tyranno-valley-progress-v1';
+const loadProgress=()=>{
+  try{
+    const old=JSON.parse(localStorage.getItem(key));
+    if(old&&Number.isInteger(old.level)&&old.level>=1&&old.level<=100&&Number.isFinite(old.xp)&&old.xp>=0){
+      return {level:old.level,xp:old.xp,points:old.points,skillRanks:old.skillRanks,next:Math.max(0,Math.min(stages.length-1,Number(old.next)||0)),best:Array.isArray(old.best)?old.best:[]};
+    }
+  }catch{}
+  return {level:1,xp:0,next:0,best:[]};
+};
+const player=setupUpgrades(loadProgress());
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(player));}catch{}};
+const view=new View($('scene'));
+const audio=new Audio();
+audio.loop=true;
+audio.volume=.62;
+let tracks, track;
+let ready=false,run=null,page='intro',manual=false,blocked=false,pendingRotation=false,notice=0;
+let musicAllowed=false;
+let controls=[];
+let resultMotion=null,pendingRetry=null,screenMessageTimer;
+const root=$('game');
+const fullscreenTarget=()=>document.fullscreenElement??document.webkitFullscreenElement;
+const fullscreenButtons=[...document.querySelectorAll('[data-fullscreen]')];
+
+function screenMessage(message){
+  $('screenMessage').hidden=false;
+  withRuby($('screenMessage'),message);
+  clearTimeout(screenMessageTimer);
+  screenMessageTimer=setTimeout(()=>{$('screenMessage').hidden=true;},4200);
+}
+function refreshFullscreen(){
+  const active=Boolean(fullscreenTarget());
+  for(const button of fullscreenButtons){
+    const label=active?'全画面を解除':'全画面';
+    if(button.classList.contains('fullscreen-toggle')){
+      button.textContent=active?'↙':'⛶';
+    }else if(button.dataset.currentLabel!==label){
+      withRuby(button,label);
+      button.dataset.currentLabel=label;
+    }
+    button.setAttribute('aria-label',label);
+  }
+}
+async function toggleFullscreen(quiet=false){
+  try{
+    if(fullscreenTarget()){
+      const exit=document.exitFullscreen??document.webkitExitFullscreen;
+      if(!exit) throw Error('Fullscreen exit unavailable');
+      await exit.call(document);
+    }else{
+      const enter=root.requestFullscreen??root.webkitRequestFullscreen;
+      if(!enter) throw Error('Fullscreen unavailable');
+      await enter.call(root);
+    }
+    refreshFullscreen();
+    orientation();
+  }catch{
+    if(!quiet)screenMessage('全画面にできませんでした。Chromeなどのブラウザで開いて試してね。');
+  }
+}
+for(const button of fullscreenButtons)button.addEventListener('click',()=>toggleFullscreen());
+for(const event of ['fullscreenchange','webkitfullscreenchange']){
+  document.addEventListener(event,()=>{refreshFullscreen();orientation();});
+}
+let last=performance.now(), ambience=0,hudAt=0;
+
+function soundtrack(){
+  const enemy=run?.enemies.find(e=>e.boss&&e.hp>0);
+  const entry=run ? (enemy&&tracks?.boss)||tracks?.stages?.[run.index] : tracks?.title;
+  const isOgg=typeof entry==='string'&&/^[a-z0-9_-]+\.ogg$/i.test(entry);
+  if(!isOgg||blocked||manual||page==='result'||document.hidden||!musicAllowed){
+    audio.pause();
+    return;
+  }
+  if(track!==entry){
+    audio.src='audio/'+entry;
+    track=entry;
+  }
+  if(audio.paused) audio.play().catch(()=>{});
+}
+fetch('audio/tracks.json').then(r=>r.json()).then(v=>{tracks=v;soundtrack();}).catch(()=>{});
+
+function show(next){
+  page=next;
+  for(const id of ['intro','result','gallery','paused']) $(id).hidden=id!==next;
+  $('hud').hidden=next!=='play'&&next!=='paused';
+  $('controls').hidden=next!=='play';
+  if(next!=='play') {$('boss').hidden=true;$('notice').hidden=true;}
+  soundtrack();
+}
+
+function orientation(){
+  const previous=blocked;
+  const segments=window.viewport?.segments ?? window.getWindowSegments?.();
+  const segmented=(segments?.length??0)>1 ||
+    matchMedia('(horizontal-viewport-segments: 2), (vertical-viewport-segments: 2)').matches;
+  blocked=!canPlay({width:innerWidth,height:innerHeight,screenWidth:screen.width,screenHeight:screen.height,segmented});
+  $('rotation').hidden=!blocked||page==='gallery'||(page==='result'&&pendingRetry===null);
+  const hint=pendingRetry!==null?'横向きに戻すと、再挑戦できます。':run?'横向きに戻すと、続きから再開します。':'横向きにすると出発します。';
+  if($('rotationText').dataset.hint!==hint){
+    withRuby($('rotationText'),hint);
+    $('rotationText').dataset.hint=hint;
+  }
+  if(blocked&&page==='intro') pendingRotation=true;
+  if(!blocked&&pendingRetry!==null){start(pendingRetry);}
+  else if(previous&&!blocked&&pendingRotation&&ready&&page==='intro'){start(player.next);}
+  view.resize();
+  soundtrack();
+}
+function label(text){
+  withRuby($('notice'),text);
+  $('notice').hidden=false;
+  notice=3.2;
+}
+function renderControls(){
+  $('skills').replaceChildren();
+  controls=skills.flatMap((skill,index)=>{
+    if(skill.level>player.level) return [];
+    const button=document.createElement('button');
+    button.type='button';button.className='skill';button.dataset.skill=String(index);
+    button.innerHTML='<img alt="" src="assets/item-'+skill.icon+'.webp"><span><strong></strong><small></small></span>';
+    withRuby(button.querySelector('strong'),skill.name);
+    button.addEventListener('click',()=>cast(index));
+    $('skills').append(button);
+    return [{button,index,skill,status:button.querySelector('small')}];
+  });
+}
+function start(index){
+  if(!ready||blocked) return;
+  pendingRotation=false;
+  pendingRetry=null;
+  resultMotion=null;
+  manual=false;
+  run=new Run(index,player,{
+    save,level(level,skill){
+      label(skill?'必殺技「'+skill.name+'」を覚えた！':'レベル '+level+' にアップ！');
+      renderControls();
+    },
+    end:finish
+  });
+  withRuby($('stage'),(index+1)+'　'+run.stage.name);
+  renderControls();
+  show('play');
+  label(run.stage.name);
+  updateHud();
+}
+function finish(win){
+  const percent=Math.min(100,Math.floor(run.furthest/run.stage.length*100));
+  const previous=player.best[run.index]??0;
+  player.best[run.index]=Math.max(previous,win?100:percent);
+  const next=run.index+1;
+  if(win&&next<stages.length) player.next=Math.max(player.next,next);
+  save();
+  resultMotion=null;
+  $('result').dataset.loss=String(!win);
+  $('result').classList.remove('exiting');
+  withRuby($('resultTitle'),win?(next===stages.length?'火の山を越えた！':'ステージ突破！'):'ゲームオーバー');
+  $('resultHint').hidden=win;
+  $('resultDino').hidden=win;
+  $('upgrade').hidden=win;
+  withRuby($('resultBody'),'経験値 ＋'+run.earned+'　・　到達 '+percent+'％'+(!win&&percent>previous?'（新記録）':''));
+  const unlocked=skills.filter(s=>s.level>run.startLevel&&s.level<=player.level);
+  const growth=unlocked.length?'習得　'+unlocked.map(s=>s.name).join('・'):run.startLevel<player.level?'レベル '+player.level+' に成長！':'';
+  withRuby($('resultUnlock'),[growth,run.pointsEarned?'SP ＋'+run.pointsEarned:''].filter(Boolean).join('　'));
+  const retry=$('resultAction'), quit=$('resultHome');
+  withRuby(retry,win?(next<stages.length?'次のステージへ':'最終ステージに再挑戦'):'リトライ');
+  withRuby(quit,win?'タイトルへ':'ゲーム終了');
+  retry.disabled=false;
+  quit.disabled=false;
+  quit.classList.toggle('end-run',!win);
+  retry.onclick=()=>win?continueWhenReady(next<stages.length?next:run.index):animateResult('retry');
+  quit.onclick=()=>win?home():animateResult('exit');
+  if(!win){
+    view.resultPose($('resultDino'));
+    $('upgradeStatus').textContent='';
+    renderUpgrades();
+  }
+  $('result').querySelector('.panel').scrollTop=0;
+  show('result');
+  orientation();
+}
+function continueWhenReady(index){
+  if(blocked){
+    pendingRetry=index;
+    orientation();
+  }else{
+    start(index);
+  }
+}
+function renderUpgrades(){
+  $('points').textContent='SP '+player.points;
+  $('upgradeList').replaceChildren();
+  for(const [index,skill] of skills.entries()){
+    if(skill.level>player.level) continue;
+    const rank=skillRank(player,index);
+    const row=document.createElement('div');row.className='upgrade-row';
+    const description=document.createElement('div');
+    const name=document.createElement('strong');
+    const power=document.createElement('small');
+    withRuby(name,skill.name+' Lv. '+rank);
+    const capped=rank===MAX_SKILL_RANK;
+    const current=skillPower(player,index);
+    withRuby(power,'威力 '+current+(capped?'':' → '+skillPower(player,index,rank+1)));
+    description.append(name,power);
+    const button=document.createElement('button');
+    button.type='button';
+    const cost=upgradeCost(rank);
+    const price=document.createElement('span');
+    if(!capped) price.textContent=cost+' SP';
+    withRuby(button,capped?'最大':'強化',capped?null:price);
+    button.disabled=capped||player.points<cost||Boolean(resultMotion);
+    button.setAttribute('aria-label',skill.name+(capped?' 最大':'を強化 '+cost+' SP'));
+    button.addEventListener('click',()=>{
+      if(resultMotion||!upgradeSkill(player,index)) return;
+      save();
+      $('upgradeStatus').textContent=skill.name+' がレベル '+skillRank(player,index)+' に上がった！';
+      renderUpgrades();
+      const upgraded=$('upgradeList').children[index]?.querySelector('button');
+      (upgraded&&!upgraded.disabled?upgraded:$('resultAction')).focus({preventScroll:true});
+    });
+    row.append(description,button);
+    $('upgradeList').append(row);
+  }
+}
+function animateResult(kind){
+  if(resultMotion) return;
+  resultMotion={kind,startedAt:performance.now()};
+  $('resultAction').disabled=true;
+  $('resultHome').disabled=true;
+  renderUpgrades();
+  if(kind==='exit') $('result').classList.add('exiting');
+}
+function cast(index){
+  if(page==='play'&&!blocked&&!document.hidden) run.cast(index);
+}
+function updateHud(){
+  if(!run||page!=='play') return;
+  const hero=run.hero;
+  $('level').textContent='Lv. '+player.level;
+  $('hpText').textContent=hero.hp+' / '+hero.maxHp;
+  $('hp').style.width=(hero.hp/hero.maxHp*100)+'%';
+  $('xp').style.width=(player.xp/xpFor(player.level)*100)+'%';
+  $('progress').style.width=Math.min(100,run.furthest/run.stage.length*100)+'%';
+  const boss=run.enemies.find(e=>e.boss&&e.hp>0&&Math.abs(e.x-hero.x)<3.4);
+  $('boss').hidden=!boss;
+  if(boss){
+    $('bossName').textContent=creatures[boss.type].name;
+    $('bossHp').style.width=(boss.hp/boss.maxHp*100)+'%';
+  }
+  for(const {button,index,skill,status} of controls){
+    const time=Math.ceil(run.cooldowns[index]);
+    const available=!time&&hero.hp>0;
+    button.classList.toggle('ready',available);
+    button.setAttribute('aria-disabled',String(!available));
+    const caption=time?time+'秒':'使える';
+    if(status.dataset.caption!==caption){
+      withRuby(status,caption);
+      status.dataset.caption=caption;
+      button.setAttribute('aria-label',skill.name+' '+caption);
+    }
+  }
+  soundtrack();
+}
+function home(){
+  run=null;manual=false;resultMotion=null;pendingRetry=null;show('intro');
+  $('result').classList.remove('exiting');
+  withRuby($('start'),player.next?'つづきから':'出発する');
+  orientation();
+}
+function makeGuide(){
+  for(const type of Object.values(creatures)){
+    const card=document.createElement('div');card.className='guide-card';
+    const picture=document.createElement('canvas');picture.width=350;picture.height=152;picture.setAttribute('aria-hidden','true');
+    const name=document.createElement('strong');name.textContent=type.name;
+    const detail=document.createElement('p');detail.textContent=type.note;
+    card.append(picture,name,detail);$('galleryList').append(card);
+    view.gallery.push({card:picture,type});
+  }
+  const effects={blast:'爆発',water:'噴水',smoke:'煙',light:'光',beam:'ビーム',roar:'咆哮'};
+  for(const [effect,label] of Object.entries(effects)){
+    const card=document.createElement('div');card.className='guide-card effect-card';
+    const picture=document.createElement('canvas');picture.width=350;picture.height=124;picture.setAttribute('aria-hidden','true');
+    const name=document.createElement('strong');withRuby(name,label);
+    card.append(picture,name);$('effectList').append(card);
+    view.gallery.push({card:picture,effect});
+  }
+}
+
+function frame(now){
+  const dt=Math.min(.044,(now-last)/1000);
+  last=now;
+  if(!blocked&&!document.hidden){
+    if(page==='play'){
+      const active=run;
+      active.step(dt);
+      if(page==='play'&&run===active){
+        if(notice>0){notice-=dt;if(notice<=0)$('notice').hidden=true;}
+        if(now>=hudAt){updateHud();hudAt=now+95;}
+      }
+    }
+    if(!manual&&page!=='result') ambience+=dt;
+  }
+  if(resultMotion&&!document.hidden){
+    const motion=resultMotion;
+    const elapsed=(now-motion.startedAt)/1000;
+    if(motion.kind==='retry'){
+      view.resultPose($('resultDino'),Math.min(1,elapsed/.8));
+      if(elapsed>=.8){
+        resultMotion=null;
+        continueWhenReady(run.index);
+      }
+    }else if(elapsed>=.48){
+      home();
+    }
+  }
+  if(ready){
+    view.render(run,run?.time??ambience,page==='intro');
+    if(page==='gallery') view.updateGallery(ambience);
+  }
+  requestAnimationFrame(frame);
+}
+$('start').addEventListener('click',()=>{
+  if(!ready||blocked) return;
+  musicAllowed=true;
+  if(matchMedia('(pointer: coarse)').matches&&!fullscreenTarget()) toggleFullscreen(true);
+  start(player.next);
+});
+$('pause').addEventListener('click',()=>{manual=true;show('paused');});
+$('resume').addEventListener('click',()=>{manual=false;show('play');});
+$('pauseHome').addEventListener('click',home);
+$('encyclopedia').addEventListener('click',()=>{show('gallery');orientation();});
+$('closeGallery').addEventListener('click',home);
+document.addEventListener('pointerdown',()=>{if(!musicAllowed){musicAllowed=true;soundtrack();}},{passive:true});
+document.addEventListener('keydown',e=>{
+  if(e.repeat||blocked) return;
+  if(e.code==='Space'&&page==='play'&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();cast(0);}
+  if(/^Digit[1-4]$/.test(e.code)) cast(Number(e.code.at(-1))-1);
+  if(e.code==='Escape'&&page==='play') $('pause').click();
+  else if(e.code==='Escape'&&page==='paused') $('resume').click();
+});
+for(const name of ['resize','orientationchange']) window.addEventListener(name,orientation,{passive:true});
+screen.orientation?.addEventListener('change',orientation);
+window.visualViewport?.addEventListener('resize',orientation,{passive:true});
+document.addEventListener('visibilitychange',()=>{last=performance.now();orientation();});
+
+for(const selector of ['.intro h1','.lede','#introHelp','#encyclopedia','#start','#resultHint','.upgrade h3','#resume','#closeGallery','.guide-head h2','#rotation h2']){
+  const element=document.querySelector(selector);
+  withRuby(element,element.textContent);
+}
+refreshFullscreen();
+orientation();
+view.load().then(()=>{
+  makeGuide();
+  ready=true;
+  $('start').disabled=false;
+  withRuby($('start'),player.next?'つづきから':'出発する');
+  $('start').onclick=null;
+  if(pendingRotation&&!blocked&&page==='intro')start(player.next);
+  requestAnimationFrame(now=>{last=now;frame(now);});
+}).catch(error=>{
+  console.error(error);
+  $('start').disabled=false;
+  $('start').textContent='読み込みをやり直す';
+  $('start').onclick=()=>location.reload();
+  $('introHelp').textContent='画像を読み込めませんでした。もう一度お試しください。';
+  if(blocked) $('rotation').hidden=true;
+});

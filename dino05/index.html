@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#132320">
+<meta name="description" content="倒れるたびに成長する、ティラノの横スクロールアクション。">
+<title>ティラノの谷</title>
+<link rel="stylesheet" href="style.css?v=3">
+<script type="module" src="game.js?v=3"></script>
+</head>
+<body>
+<main id="game">
+  <canvas id="scene" aria-label="恐竜が戦う横スクロールの谷"></canvas>
+  <header id="hud" hidden>
+    <div class="status">
+      <div class="status-title"><span id="level"></span><span id="hpText"></span></div>
+      <div class="meter hp"><i id="hp"></i></div>
+      <div class="meter xp"><i id="xp"></i></div>
+    </div>
+    <div class="route">
+      <strong id="stage"></strong>
+      <div class="meter travel"><i id="progress"></i></div>
+    </div>
+    <div class="hud-actions">
+      <button class="small fullscreen-toggle" type="button" data-fullscreen aria-label="全画面">⛶</button>
+      <button class="small" id="pause" aria-label="一時停止">Ⅱ</button>
+    </div>
+  </header>
+  <div id="notice" role="status" hidden></div>
+  <div id="boss" hidden><strong id="bossName"></strong><div class="meter hp"><i id="bossHp"></i></div></div>
+  <div id="controls" hidden><div id="skills"></div></div>
+  <section class="overlay intro" id="intro">
+    <div class="intro-content">
+      <h1>ティラノの谷</h1>
+      <p class="lede">倒れても経験値は残る。強くなって谷の奥へ。</p>
+      <div class="actions"><button class="primary" id="start" disabled>読み込み中</button><button id="encyclopedia">恐竜図鑑</button><button type="button" data-fullscreen>全画面</button></div>
+      <p class="help" id="introHelp">移動とかみつきは自動。ここぞというときに必殺技。</p>
+    </div>
+    <span class="version">Ver. 3</span>
+  </section>
+  <section class="overlay modal" id="result" hidden>
+    <div class="panel result-panel">
+      <div class="result-grid">
+        <div class="result-main">
+          <canvas id="resultDino" width="440" height="220" aria-label="ティラノのようす" hidden></canvas>
+          <h2 id="resultTitle"></h2>
+          <p id="resultHint" hidden>そのまま再挑戦できるよ！</p>
+          <p id="resultBody"></p><div id="resultUnlock"></div>
+        </div>
+        <div class="upgrade" id="upgrade" hidden>
+          <div class="upgrade-head"><h3>必殺技の強化</h3><span id="points" aria-live="polite"></span></div>
+          <div id="upgradeList"></div>
+          <p id="upgradeStatus" class="sr-only" role="status"></p>
+        </div>
+      </div>
+      <div class="actions result-actions"><button class="primary" id="resultAction"></button><button id="resultHome">タイトルへ</button></div>
+    </div>
+  </section>
+  <section class="overlay modal" id="paused" hidden>
+    <div class="panel"><h2>ひと休み</h2><div class="actions"><button class="primary" id="resume">再開</button><button type="button" data-fullscreen>全画面</button><button id="pauseHome">タイトルへ</button></div></div>
+  </section>
+  <section class="overlay modal" id="gallery" hidden>
+    <div class="panel field-guide">
+      <div class="guide-head"><h2>恐竜図鑑</h2><button id="closeGallery">戻る</button></div>
+      <div id="galleryList"></div>
+      <h3>エフェクト</h3>
+      <div id="effectList"></div>
+    </div>
+  </section>
+  <section class="overlay modal" id="rotation" hidden>
+    <div class="panel"><div class="phone" aria-hidden="true"></div><h2>スマホを横にしてね</h2><p id="rotationText">横向きにすると出発します。</p><button type="button" data-fullscreen>全画面</button></div>
+  </section>
+  <div id="screenMessage" role="status" hidden></div>
+</main>
+</body>
+</html>
