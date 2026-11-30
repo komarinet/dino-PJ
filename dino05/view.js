@@ -1,4 +1,5 @@
-import {creatures} from './data.js?v=4';
+import {creatures} from './data.js?v=5';
+import {landscapeLight,drift,burst} from './visuals.js?v=5';
 const asset = file => new URL('assets/'+file, import.meta.url);
 const loadImage = url => new Promise((resolve,reject) => {
   const image = new Image();
@@ -8,7 +9,7 @@ const loadImage = url => new Promise((resolve,reject) => {
 });
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
 const edgeOffsets=[[-3,0],[3,0],[0,-3],[0,3],[-2,-2],[2,-2],[-2,2],[2,2]];
-const isDinosaur = key => key==='rex'||key==='rexskills'||key==='enemies'||key==='more'||key==='newdinos'||key.endsWith('-fall');
+const isDinosaur = key => key==='rex'||key==='rexskills'||key==='enemies'||key==='more'||key==='newdinos'||key==='fauna'||key.endsWith('-fall');
 
 export class View {
   constructor(canvas) {
@@ -17,7 +18,7 @@ export class View {
     this.dinosaurFrames = new Map();
   }
   async load() {
-    const response = await fetch(asset('atlas.json?v=4'));
+    const response = await fetch(asset('atlas.json?v=5'));
     if(!response.ok) throw Error('Atlas unavailable');
     this.atlas = await response.json();
     const keys = Object.keys(this.atlas);
@@ -103,10 +104,18 @@ export class View {
     fog.addColorStop(.76,'#3b59566b');
     fog.addColorStop(1,'#34444100');
     c.fillStyle=fog; c.fillRect(0,g-h*.36,w,h*.40);
-    for(let i=0;i<18;i++){
-      const x=((i*89+time*(5+i%3)-camera*9)%(w+100)+w+100)%(w+100)-50;
-      const y=h*.20 + ((i*71)%101)/101*h*.47 + 8*Math.sin(time+i);
-      c.fillStyle=biome==='ash'?'#ff9d679e':i%2?'#ffd38490':'#e0f9e468'; c.fillRect(x,y,i%3+1,i%3+1);
+    landscapeLight(c,w,h,g,run?.stage.scenery);
+    drift(c,w,h,time,camera,run?.stage.scenery);
+    if(run&&this.images.structures){
+      const step=this.unit*9;
+      const offset=camera*this.unit*.34;
+      const first=Math.floor(offset/step);
+      c.globalAlpha=.67;
+      for(let i=first-1;i<=first+Math.ceil(w/step)+1;i++){
+        const x=(i+.7)*step-offset;
+        this.sprite(c,'structures',run.stage.scenery.structure,x,g-.045*h,this.unit*(2.1+((i%3+3)%3)*.16));
+      }
+      c.globalAlpha=1;
     }
     c.globalAlpha=.69;
     this.props(camera,g-.032*h,.48,.39);
@@ -176,9 +185,9 @@ export class View {
             art='rexskills';
             frame=(actor.skillKind-1)*4+Math.min(3,Math.floor((.64-actor.skill)/.16));
           }else{
-            frame=this.heroFrame(actor,time);
+            frame=this.heroFrame(actor,time,run.guardTime);
           }
-        }else if(actor.hurt>.16||actor.dead!==undefined){
+        }else if((actor.hurt>.16||actor.dead!==undefined)&&this.atlas[type.art+'-fall']){
           art=type.art+'-fall';
           frame=type.row*2+Number(actor.dead!==undefined);
         }else{
@@ -197,6 +206,10 @@ export class View {
       }
       for(const effect of run.effects){
         const x=screenX(effect.x);
+        if(!this.atlas[effect.key]){
+          burst(c,effect,x,this.ground,this.unit);
+          continue;
+        }
         const age=effect.age/effect.duration;
         const index=Math.min(3,Math.floor(age*4));
         c.globalAlpha=age>.73?(1-age)/.27:1;
@@ -240,11 +253,12 @@ export class View {
       this.sprite(c,'rex',progress<.74?10:8,x,y,canvas.width*.85);
     }
   }
-  heroFrame(hero,time) {
+  heroFrame(hero,time,guard) {
     if(hero.hp<=0) return 11;
     if(hero.skill>0) return hero.skill>.53?4:9;
+    if(guard>0)return 4;
     if(hero.hurt>.14) return 10;
-    if(hero.attack>0) return 4+Math.min(3,Math.floor((.50-hero.attack)*8));
+    if(hero.attack>0) return 4+Math.min(3,Math.floor((.57-hero.attack)*7.05));
     return hero.moving ? Math.floor(time*10)%4 : 8;
   }
   enemyFrame(actor,time) {

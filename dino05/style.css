@@ -102,3 +102,11 @@ rt{font-size:.55em;letter-spacing:0}
 #portraitGuide{margin-inline-start:6px}
 
 .guide-description ruby{white-space:nowrap}
+
+#controls{display:flex;align-items:flex-end;justify-content:space-between;gap:.65rem;left:max(14px,env(safe-area-inset-left));pointer-events:none}
+#controls button{pointer-events:auto}
+#guard{flex:none;min-width:76px}
+#guard>span:first-child{color:#9aebd8;font-size:1.4rem}
+.stage-picker{display:flex;align-items:center;gap:.6rem;margin-top:.75rem;color:#ffefc7;font-size:.9rem}
+.stage-picker select{width:min(100%,265px);padding:.48rem .45rem;border:1px solid #e2c78d7d;border-radius:7px;background:#142923;color:#fff4d9;font:inherit;min-height:39px}
+@media(max-height:310px){.intro .help{margin:.34rem 0 0}.stage-picker{margin-top:.38rem}.stage-picker select{min-height:32px;padding:.25rem}}

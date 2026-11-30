@@ -1,5 +1,5 @@
-import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=4';
-import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=4';
+import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=5';
+import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=5';
 
 export class Run {
   constructor(index, progress, events) {
@@ -11,6 +11,10 @@ export class Run {
     this.earned=0;
     this.pointsEarned=0;
     this.kills=0;
+    this.received=0;
+    this.blocks=0;
+    this.guardTime=0;
+    this.guardCooldown=0;
     this.camera=0;
     this.furthest=0;
     this.retryDistance=(progress.best?.[index]??0)/100*this.stage.length;
@@ -28,17 +32,54 @@ export class Run {
   emit(key,x,y,size,duration=.7,flip=false){
     this.effects.push({key,x,y,size,duration,flip,age:0});
   }
+  addEnemy(type,x,face,rest,reinforce=false){
+    const stats=creatures[type];
+    const boss=Boolean(stats.boss)||['carno','allo','spino'].includes(type);
+    const hp=Math.round(stats.hp*(this.stage.hpFactor??this.stage.bonus??1));
+    this.enemies.push({type,x,face,hp,maxHp:hp,boss,wind:0,swing:0,hurt:0,rest,air:0,reinforce});
+  }
   spawn() {
     while(this.waves.length&&this.waves[0][0]<this.hero.x+7){
-      const [x,type,count=1]=this.waves.shift();
-      const stats=creatures[type];
-      const boss=type==='carno'||type==='allo'||type==='spino';
+      const [x,type,count=1,rear=false,reinforce=false]=this.waves.shift();
       for(let i=0;i<count;i++){
-        const hp=Math.round(stats.hp*(this.stage.bonus??1));
-        this.enemies.push({type,x:x+i*.68,face:-1,hp,maxHp:hp,boss,wind:0,swing:0,hurt:0,rest:.2+i*.22,air:0});
+        const position=rear?this.hero.x-.85-i*.38:x+i*.68;
+        this.addEnemy(type,position,rear?1:-1,.13+i*.14,reinforce);
       }
+      if(rear) this.emit('warning',this.hero.x-1.28,.02,1.3,.76);
     }
     while(this.springs.length&&this.springs[0]<this.hero.x+7) this.items.push({type:1,x:this.springs.shift(),spring:true});
+  }
+  guard(){
+    if(this.finished||this.over||this.guardCooldown>0||this.hero.skill>.28||this.hero.hp<=0) return false;
+    this.guardTime=.76;
+    this.guardCooldown=4.4;
+    this.hero.attack=0;
+    this.emit('guard',this.hero.x,.28,1.7,.48);
+    return true;
+  }
+  takeHit(enemy,raw){
+    const hero=this.hero;
+    if(this.guardTime>0){
+      this.blocks++;
+      if(this.guardTime>.49){
+        this.emit('counter',hero.x,.34,1.8,.54);
+        this.hits.push({x:hero.x,label:'見切り',time:.81,heal:true});
+        this.guardTime=.38;
+        this.damage(enemy,Math.round(biteFor(this.progress.level)*1.02),true,false);
+        return;
+      }
+      this.emit('guard',hero.x,.33,1.58,.50);
+      raw=Math.ceil(raw*.24);
+    }else{
+      hero.hurt=.28;
+      hero.stagger=enemy.boss?.23:.10;
+      const push=enemy.boss?.63:creatures[enemy.type].rush?.46:.20;
+      hero.x=Math.max(0,hero.x+(enemy.x>hero.x?-1:1)*push);
+      this.emit('impact',hero.x,.24,enemy.boss?1.56:.82,.45,enemy.face<0);
+    }
+    hero.hp=Math.max(0,hero.hp-raw);
+    this.received+=raw;
+    this.hits.push({x:hero.x,label:raw,time:.70,hero:true});
   }
   gain(amount) {
     this.earned+=amount;
@@ -61,8 +102,8 @@ export class Run {
     }
     this.events.save();
   }
-  damage(enemy, amount, fromSkill=false) {
-    const armor=enemy.type==='armor' && !fromSkill ? .66 : 1;
+  damage(enemy, amount, fromSkill=false, knockback=true) {
+    const armor=enemy.type==='armor' && !fromSkill ? .60 : 1;
     const hit=Math.round(amount*armor);
     enemy.hp=Math.max(0,enemy.hp-hit);
     enemy.hurt=.29;
@@ -76,14 +117,22 @@ export class Run {
       this.kills++;
       return;
     }
+    if(enemy.reinforce&&!enemy.called&&enemy.hp<=enemy.maxHp*.53){
+      enemy.called=true;
+      const rear=this.stage.milestone;
+      this.addEnemy('dilo',this.hero.x+(rear?-1.95:3.25),rear?1:-1,.34);
+      this.addEnemy('raptor',enemy.x+2.4,-1,.49);
+      this.emit('warning',this.hero.x+(rear?-2.5:2.4),0,1.75,.95);
+    }
     if(fromSkill){
-      enemy.wind=0;enemy.swing=0;enemy.rest=enemy.boss?1.25:1;
-      enemy.x+=(enemy.x<this.hero.x?-1:1)*(enemy.boss?.24:.60);
+      enemy.wind=0;enemy.swing=0;enemy.rest=enemy.boss?1.13:.78;
+      if(knockback)enemy.x+=(enemy.x<this.hero.x?-1:1)*(enemy.boss?.24:.60);
     }
   }
   cast(index) {
     const s=skills[index],hero=this.hero;
     if(!s||s.level>this.progress.level||this.cooldowns[index]>0||hero.hp<=0||hero.skill>.15||this.over) return false;
+    this.guardTime=0;
     this.cooldowns[index]=s.cooldown;
     hero.skill=.64;
     hero.skillKind=index;
@@ -97,8 +146,9 @@ export class Run {
     const s=skills[index];
     const hero=this.hero;
     this.emit(s.effect,hero.x+([1.72,0,.55,3.15][index])*hero.face,[.51,.03,0,.48][index],[2.12,3.3,3.72,5.1][index],.72,hero.face===-1);
-    if(index===2) this.emit('smoke',hero.x,0,3.05,.92);
-    for(const enemy of this.enemies){
+    if(index===2){this.emit('smoke',hero.x,0,3.05,.92);this.emit('shock',hero.x,0,3.9,.72);}
+    if(index===1)this.emit('slash',hero.x,.21,2.2,.44,hero.face<0);
+    for(const enemy of [...this.enemies]){
       const distance=(enemy.x-hero.x)*hero.face;
       if(enemy.hp<=0||Math.abs(distance)>s.range||((index===0||index===3)&&distance<-.25)) continue;
       this.damage(enemy,skillPower(this.progress,index),true);
@@ -116,6 +166,9 @@ export class Run {
     }
     this.spawn();
     this.cooldowns=this.cooldowns.map(t=>Math.max(0,t-dt));
+    this.guardTime=Math.max(0,this.guardTime-dt);
+    this.guardCooldown=Math.max(0,this.guardCooldown-dt);
+    hero.stagger=Math.max(0,(hero.stagger??0)-dt);
     hero.hurt=Math.max(0,hero.hurt-dt);
     hero.attack=Math.max(0,hero.attack-dt);
     hero.skill=Math.max(0,hero.skill-dt);
@@ -128,22 +181,22 @@ export class Run {
     const target=alive.reduce((nearest,e)=>Math.abs(e.x-hero.x)<Math.abs((nearest?.x??Infinity)-hero.x)?e:nearest,null);
     const heroReach=target?.boss?1.69:1.15;
     hero.moving=false;
-    if(hero.skill<=0){
+    if(hero.skill<=0&&this.guardTime===0&&hero.stagger===0){
       if(target&&Math.abs(target.x-hero.x)<=heroReach){
         if(!hero.attack){
           hero.face=target.x>=hero.x?1:-1;
-          hero.attack=.50;
+          hero.attack=.57;
           this.damage(target,biteFor(this.progress.level));
-          this.emit('light',target.x,.31,.49,.27);
+          this.emit('slash',target.x,.36,.75,.25,hero.face<0);
         }
       }else if(!hero.attack){
         hero.face=1;
         hero.moving=true;
         const clearingFamiliarGround=hero.x<this.retryDistance;
-        hero.x+=dt*this.stage.speed*(clearingFamiliarGround?1.28:1);
+        hero.x=Math.min(this.stage.length,hero.x+dt*this.stage.speed*(clearingFamiliarGround?1.28:1));
       }
     }
-    for(const enemy of this.enemies){
+    for(const enemy of [...this.enemies]){
       if(enemy.dead!==undefined){enemy.dead+=dt;continue;}
       if(hero.hp<=0) break;
       this.updateEnemy(enemy,dt);
@@ -157,7 +210,7 @@ export class Run {
       if(item.used||Math.abs(item.x-hero.x)>.66||hero.hp<=0) continue;
       item.used=true;
       if(item.type===1){
-        hero.hp=Math.min(hero.maxHp,hero.hp+Math.ceil(hero.maxHp*.27));
+        hero.hp=Math.min(hero.maxHp,hero.hp+Math.ceil(hero.maxHp*(this.index<5?.27:.31)));
         this.hits.push({x:hero.x,label:'回復',time:.8,heal:true});
         this.emit('water',hero.x+.25,-.08,1.76,1);
       } else {
@@ -173,7 +226,7 @@ export class Run {
     this.furthest=Math.max(hero.x,this.furthest);
     this.camera+=(hero.x-this.camera)*Math.min(1,dt*7);
     if(hero.hp>0&&hero.x>=this.stage.length&&this.waves.length===0&&!this.enemies.some(e=>e.hp>0)){
-      this.gain(18+this.index*12);
+      this.gain(18+this.index*12+(this.stage.milestone?120:0));
       this.end(true);
     }
   }
@@ -195,21 +248,21 @@ export class Run {
       if(!enemy.leap) enemy.rest=.40;
       return;
     }
+    const attackReach=type.ranged?3.05:type.reach+(enemy.boss?.59:type.rush?.54:.20);
     if(enemy.wind>0){
       enemy.wind-=dt;
       if(enemy.wind>0) return;
       enemy.wind=0;
-      enemy.swing=.40;
-      enemy.rest=enemy.boss?.95:.73;
-      if(enemy.boss) {
-        enemy.x+=enemy.face*Math.min(distance*.7,1.02);
-        this.emit('smoke',enemy.x,-.05,1.47,.65);
+      enemy.swing=.32;
+      enemy.rest=enemy.boss?.67:type.ranged?1.12:.64;
+      if(enemy.boss||type.rush) {
+        enemy.x+=enemy.face*Math.min(distance*.60,enemy.boss?.98:.66);
+        this.emit('shock',enemy.x,.12,enemy.boss?2.05:1.48,.54,enemy.face<0);
       }
-      if(Math.abs(hero.x-enemy.x)<type.reach+(enemy.boss?.55:.28)&&hero.air<.19){
-        const hit=Math.round(type.damage*(this.stage.bonus??1));
-        hero.hp=Math.max(0,hero.hp-hit);hero.hurt=.29;
-        this.emit('light',hero.x,.34,.49,.26);
-        this.hits.push({x:hero.x,label:hit,time:.70,hero:true});
+      if(type.ranged) this.emit('spray',enemy.x+enemy.face*distance*.6,.34,2.25,.49,enemy.face<0);
+      if(Math.abs(hero.x-enemy.x)<attackReach+.24&&hero.air<.20){
+        const pressure=this.stage.damageFactor??(this.stage.bonus??1)*(this.index===0?1:1.07);
+        this.takeHit(enemy,Math.round(type.damage*pressure));
       }
       return;
     }
@@ -218,13 +271,14 @@ export class Run {
     if(enemy.type==='raptor'&&!enemy.jumped&&distance<1.42&&distance>.7&&hero.x<enemy.x){
       enemy.leap=.48;enemy.jumped=true;return;
     }
-    if(distance<=type.reach||(enemy.boss&&distance<=type.reach+.59)){
+    if(distance<=attackReach){
       if(!enemy.rest){
-        enemy.wind=type.wind;
-        if(enemy.boss) this.emit('smoke',enemy.x,-.04,.85,.45);
+        enemy.wind=type.wind*(enemy.boss?.94:.90);
+        if(enemy.boss||type.rush)this.emit('warning',enemy.x,-.03,.92,enemy.wind);
       }
-    }else if(distance<4.7){
-      enemy.x+=enemy.face*dt*type.speed;
+    }else if(distance<4.7||enemy.x<hero.x){
+      const pursuit=enemy.x<hero.x ? Math.max(type.speed,this.stage.speed*1.47) : type.speed;
+      enemy.x+=enemy.face*dt*pursuit;
       enemy.moving=true;
     }
   }

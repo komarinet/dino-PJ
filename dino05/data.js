@@ -1,3 +1,5 @@
+import {campaign} from './campaign.js?v=5';
+
 export const creatures = {
   rex:    {name:"ティラノサウルス", art:"rex", row:0, size:2.3, note:"谷を駆ける主人公。大きなあごと力強い咆哮。"},
   small:  {name:"コエロフィシス", art:"enemies", row:0, size:1.15, hp:29, damage:7, speed:.89, xp:6, reach:1.03, wind:.32, note:"素早い小型肉食恐竜。群れで迫る。"},
@@ -10,6 +12,9 @@ export const creatures = {
   dilo:   {name:"ディロフォサウルス", art:"newdinos", row:0, size:2.10, hp:110, damage:13, speed:1.2, xp:21, reach:1.11, wind:.49, note:"赤い岩の道に現れ、何頭かで走り寄ってくるよ。ほえ声でまとめて押し返そう。"},
   para:   {name:"パラサウロロフス", art:"newdinos", row:1, size:2.69, hp:168, damage:18, speed:.76, xp:24, reach:1.14, wind:.75, note:"かぶりを振って、横から体当たりするよ。構えに入ったら必殺技を当ててみよう。"},
   spino:  {name:"スピノサウルス", art:"newdinos", row:2, size:4.15, hp:710, damage:40, speed:.70, xp:118, reach:1.53, wind:1.38, note:"月明かりの沼を守るボス。口を大きく開いたら、長いあごで大きく踏み込んでくるよ。"},
+  pachy:  {name:"パキケファロサウルス", art:"fauna", row:0, size:1.95, hp:98, damage:16, speed:1.08, xp:22, reach:1.05, wind:.62, rush:true, note:"丸い頭をひいてから体当たり。光る足元が合図だよ。"},
+  bary:   {name:"バリオニクス", art:"fauna", row:1, size:2.66, hp:120, damage:15, speed:.73, xp:27, reach:1.06, wind:.81, ranged:true, note:"離れたところから水しぶきを飛ばすよ。ほかの恐竜の後ろにいるときは、光の咆哮が届きやすいよ。"},
+  giga:   {name:"ギガノトサウルス", art:"fauna", row:2, size:4.13, hp:620, damage:34, speed:.74, xp:120, reach:1.43, wind:1.18, boss:true, note:"大きなあごで踏み込んでくるボス。節目の面では体力が減ると仲間を呼ぶよ。"},
 };
 export const skills = [
   {name:"ほえ声", level:1, effect:"roar", damage:30, cooldown:8, range:4.3, icon:0},
@@ -17,7 +22,7 @@ export const skills = [
   {name:"踏みつけ", level:3, effect:"blast", damage:62, cooldown:14, range:3.5, icon:0},
   {name:"光の咆哮", level:6, effect:"beam", damage:95, cooldown:18, range:7.0, icon:2},
 ];
-export const stages = [
+export const stages = campaign([
   {name:"たまごの谷", biome:"valley", length:175, speed:2.65, enemies:[
     [13,"small",2], [30,"small",3], [47,"raptor"], [66,"small",2], [87,"raptor",2],
     [106,"armor"], [125,"small",3], [145,"raptor",2], [172,"carno"],
@@ -42,7 +47,7 @@ export const stages = [
     [127,"dilo",4], [153,"allo"], [181,"para",2], [202,"stego",3], [226,"dilo",4],
     [250,"para",2], [275,"armor",2], [298,"raptor",4], [324,"spino"],
   ], springs:[71,135,170,236,311]},
-];
-export const xpFor = level => 22 + 18*(level-1) + 11*(level-1)**2;
+]);
+export const xpFor = level => 22 + 18*(level-1) + 11*Math.min(level-1,19)**2 + Math.max(0,level-20)*178;
 export const healthFor = level => 88 + (level-1)*20;
 export const biteFor = level => 20 + (level-1)*7;

@@ -1,10 +1,10 @@
-import {creatures,skills,stages,xpFor} from './data.js?v=4';
-import {Run} from './run.js?v=4';
-import {View} from './view.js?v=4';
+import {creatures,skills,stages,xpFor} from './data.js?v=5';
+import {Run} from './run.js?v=5';
+import {View} from './view.js?v=5';
 import {canPlay} from './layout.js';
-import {MAX_SKILL_RANK,setupUpgrades,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=4';
+import {MAX_SKILL_RANK,setupUpgrades,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=5';
 import {withRuby} from './ruby.js';
-import {Guide} from './guide.js?v=4';
+import {Guide} from './guide.js?v=5';
 
 const $=id=>document.getElementById(id);
 const key='tyranno-valley-progress-v1';
@@ -139,6 +139,18 @@ function renderControls(){
     return [{button,index,skill,status:button.querySelector('small')}];
   });
 }
+function renderStageChoice(){
+  const select=$('stageChoice');
+  select.replaceChildren();
+  for(let i=0;i<=player.next;i++){
+    const option=document.createElement('option');
+    option.value=String(i);
+    option.textContent=(i+1)+' / '+stages.length+'　'+stages[i].name;
+    select.append(option);
+  }
+  select.value=String(player.next);
+  $('stagePicker').hidden=player.next===0;
+}
 function start(index){
   if(!ready||blocked) return;
   pendingRotation=false;
@@ -152,10 +164,10 @@ function start(index){
     },
     end:finish
   });
-  withRuby($('stage'),(index+1)+'　'+run.stage.name);
+  withRuby($('stage'),(index+1)+' / '+stages.length+'　'+run.stage.name);
   renderControls();
   show('play');
-  label(run.stage.name);
+  label(run.stage.hint??(index===0?'敵の足元が光ったら「まもる」！':run.stage.name));
   updateHud();
 }
 function finish(win){
@@ -168,11 +180,11 @@ function finish(win){
   resultMotion=null;
   $('result').dataset.loss=String(!win);
   $('result').classList.remove('exiting');
-  withRuby($('resultTitle'),win?(next===stages.length?'月明かりの沼を越えた！':'ステージ突破！'):'ゲームオーバー');
+  withRuby($('resultTitle'),win?(next===stages.length?'100ステージ突破！':'ステージ突破！'):'ゲームオーバー');
   $('resultHint').hidden=win;
   $('resultDino').hidden=win;
   $('upgrade').hidden=win;
-  withRuby($('resultBody'),'経験値 ＋'+run.earned+'　・　到達 '+percent+'％'+(!win&&percent>previous?'（新記録）':''));
+  withRuby($('resultBody'),'経験値 ＋'+run.earned+'　・　到達 '+percent+'％　・　受けたダメージ '+run.received+(!win&&percent>previous?'（新記録）':''));
   const unlocked=skills.filter(s=>s.level>run.startLevel&&s.level<=player.level);
   const growth=unlocked.length?'習得　'+unlocked.map(s=>s.name).join('・'):run.startLevel<player.level?'レベル '+player.level+' に成長！':'';
   withRuby($('resultUnlock'),[growth,run.pointsEarned?'SP ＋'+run.pointsEarned:''].filter(Boolean).join('　'));
@@ -249,6 +261,15 @@ function cast(index){
 }
 function updateHud(){
   if(!run||page!=='play') return;
+  const guard=$('guard');
+  const guardCaption=run.guardTime>0?'ガード中':run.guardCooldown>0?Math.ceil(run.guardCooldown)+'秒':'使える';
+  if($('guardStatus').dataset.caption!==guardCaption){
+    withRuby($('guardStatus'),guardCaption);
+    $('guardStatus').dataset.caption=guardCaption;
+    guard.setAttribute('aria-label','まもる '+guardCaption);
+    guard.setAttribute('aria-disabled',String(run.guardCooldown>0));
+    guard.classList.toggle('ready',run.guardCooldown===0);
+  }
   const hero=run.hero;
   $('level').textContent='Lv. '+player.level;
   $('hpText').textContent=hero.hp+' / '+hero.maxHp;
@@ -279,6 +300,7 @@ function home(){
   run=null;manual=false;resultMotion=null;pendingRetry=null;show('intro');
   $('result').classList.remove('exiting');
   withRuby($('start'),player.next?'つづきから':'出発する');
+  renderStageChoice();
   orientation();
 }
 function frame(now){
@@ -317,8 +339,9 @@ $('start').addEventListener('click',()=>{
   if(!ready||blocked) return;
   musicAllowed=true;
   if(matchMedia('(pointer: coarse)').matches&&!fullscreenTarget()) toggleFullscreen(true);
-  start(player.next);
+  start(Number($('stageChoice').value)||0);
 });
+$('guard').addEventListener('click',()=>{if(page==='play'&&!blocked&&!document.hidden)run.guard();});
 $('pause').addEventListener('click',()=>{manual=true;show('paused');});
 $('resume').addEventListener('click',()=>{manual=false;show('play');});
 $('pauseHome').addEventListener('click',home);
@@ -340,6 +363,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Escape'&&page==='gallery'){if(guide.detail.hidden)$('closeGallery').click();else guide.showList();return;}
   if(blocked) return;
   if(e.code==='Space'&&page==='play'&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();cast(0);}
+  if(e.code==='KeyG')$('guard').click();
   if(/^Digit[1-4]$/.test(e.code)) cast(Number(e.code.at(-1))-1);
   if(e.code==='Escape'&&page==='play') $('pause').click();
   else if(e.code==='Escape'&&page==='paused') $('resume').click();
@@ -357,6 +381,7 @@ refreshFullscreen();
 orientation();
 view.load().then(()=>{
   guide.build();
+  renderStageChoice();
   ready=true;
   $('start').disabled=false;
   withRuby($('start'),player.next?'つづきから':'出発する');
