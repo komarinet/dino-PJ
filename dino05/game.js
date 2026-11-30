@@ -1,9 +1,10 @@
-import {creatures,skills,stages,xpFor} from './data.js?v=3';
-import {Run} from './run.js?v=3';
-import {View} from './view.js?v=3';
+import {creatures,skills,stages,xpFor} from './data.js?v=4';
+import {Run} from './run.js?v=4';
+import {View} from './view.js?v=4';
 import {canPlay} from './layout.js';
-import {MAX_SKILL_RANK,setupUpgrades,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=3';
+import {MAX_SKILL_RANK,setupUpgrades,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=4';
 import {withRuby} from './ruby.js';
+import {Guide} from './guide.js?v=4';
 
 const $=id=>document.getElementById(id);
 const key='tyranno-valley-progress-v1';
@@ -11,7 +12,10 @@ const loadProgress=()=>{
   try{
     const old=JSON.parse(localStorage.getItem(key));
     if(old&&Number.isInteger(old.level)&&old.level>=1&&old.level<=100&&Number.isFinite(old.xp)&&old.xp>=0){
-      return {level:old.level,xp:old.xp,points:old.points,skillRanks:old.skillRanks,next:Math.max(0,Math.min(stages.length-1,Number(old.next)||0)),best:Array.isArray(old.best)?old.best:[]};
+      const best=Array.isArray(old.best)?old.best:[];
+      let next=Math.max(0,Math.min(stages.length-1,Number.isInteger(old.next)?old.next:0));
+      while(next<stages.length-1&&best[next]===100) next++;
+      return {level:old.level,xp:old.xp,points:old.points,skillRanks:old.skillRanks,next,best};
     }
   }catch{}
   return {level:1,xp:0,next:0,best:[]};
@@ -19,6 +23,7 @@ const loadProgress=()=>{
 const player=setupUpgrades(loadProgress());
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(player));}catch{}};
 const view=new View($('scene'));
+const guide=new Guide(view,withRuby);
 const audio=new Audio();
 audio.loop=true;
 audio.volume=.62;
@@ -163,7 +168,7 @@ function finish(win){
   resultMotion=null;
   $('result').dataset.loss=String(!win);
   $('result').classList.remove('exiting');
-  withRuby($('resultTitle'),win?(next===stages.length?'火の山を越えた！':'ステージ突破！'):'ゲームオーバー');
+  withRuby($('resultTitle'),win?(next===stages.length?'月明かりの沼を越えた！':'ステージ突破！'):'ゲームオーバー');
   $('resultHint').hidden=win;
   $('resultDino').hidden=win;
   $('upgrade').hidden=win;
@@ -276,25 +281,6 @@ function home(){
   withRuby($('start'),player.next?'つづきから':'出発する');
   orientation();
 }
-function makeGuide(){
-  for(const type of Object.values(creatures)){
-    const card=document.createElement('div');card.className='guide-card';
-    const picture=document.createElement('canvas');picture.width=350;picture.height=152;picture.setAttribute('aria-hidden','true');
-    const name=document.createElement('strong');name.textContent=type.name;
-    const detail=document.createElement('p');detail.textContent=type.note;
-    card.append(picture,name,detail);$('galleryList').append(card);
-    view.gallery.push({card:picture,type});
-  }
-  const effects={blast:'爆発',water:'噴水',smoke:'煙',light:'光',beam:'ビーム',roar:'咆哮'};
-  for(const [effect,label] of Object.entries(effects)){
-    const card=document.createElement('div');card.className='guide-card effect-card';
-    const picture=document.createElement('canvas');picture.width=350;picture.height=124;picture.setAttribute('aria-hidden','true');
-    const name=document.createElement('strong');withRuby(name,label);
-    card.append(picture,name);$('effectList').append(card);
-    view.gallery.push({card:picture,effect});
-  }
-}
-
 function frame(now){
   const dt=Math.min(.044,(now-last)/1000);
   last=now;
@@ -324,7 +310,6 @@ function frame(now){
   }
   if(ready){
     view.render(run,run?.time??ambience,page==='intro');
-    if(page==='gallery') view.updateGallery(ambience);
   }
   requestAnimationFrame(frame);
 }
@@ -337,11 +322,23 @@ $('start').addEventListener('click',()=>{
 $('pause').addEventListener('click',()=>{manual=true;show('paused');});
 $('resume').addEventListener('click',()=>{manual=false;show('play');});
 $('pauseHome').addEventListener('click',home);
-$('encyclopedia').addEventListener('click',()=>{show('gallery');orientation();});
-$('closeGallery').addEventListener('click',home);
+function openGuide(){
+  if(!ready) return;
+  show('gallery');
+  guide.showList(false);
+  orientation();
+  $('closeGallery').focus({preventScroll:true});
+}
+for(const key of ['encyclopedia','portraitGuide']) $(key).addEventListener('click',openGuide);
+$('closeGallery').addEventListener('click',()=>{
+  home();
+  $(blocked?'portraitGuide':'encyclopedia').focus({preventScroll:true});
+});
 document.addEventListener('pointerdown',()=>{if(!musicAllowed){musicAllowed=true;soundtrack();}},{passive:true});
 document.addEventListener('keydown',e=>{
-  if(e.repeat||blocked) return;
+  if(e.repeat) return;
+  if(e.code==='Escape'&&page==='gallery'){if(guide.detail.hidden)$('closeGallery').click();else guide.showList();return;}
+  if(blocked) return;
   if(e.code==='Space'&&page==='play'&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();cast(0);}
   if(/^Digit[1-4]$/.test(e.code)) cast(Number(e.code.at(-1))-1);
   if(e.code==='Escape'&&page==='play') $('pause').click();
@@ -352,14 +349,14 @@ screen.orientation?.addEventListener('change',orientation);
 window.visualViewport?.addEventListener('resize',orientation,{passive:true});
 document.addEventListener('visibilitychange',()=>{last=performance.now();orientation();});
 
-for(const selector of ['.intro h1','.lede','#introHelp','#encyclopedia','#start','#resultHint','.upgrade h3','#resume','#closeGallery','.guide-head h2','#rotation h2']){
+for(const selector of ['.intro h1','.lede','#introHelp','#encyclopedia','#portraitGuide','#start','#resultHint','.upgrade h3','#resume','#closeGallery','#guideTitle','#guideBack','#rotation h2']){
   const element=document.querySelector(selector);
   withRuby(element,element.textContent);
 }
 refreshFullscreen();
 orientation();
 view.load().then(()=>{
-  makeGuide();
+  guide.build();
   ready=true;
   $('start').disabled=false;
   withRuby($('start'),player.next?'つづきから':'出発する');

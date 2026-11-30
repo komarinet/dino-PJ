@@ -1,5 +1,5 @@
-import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=3';
-import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=3';
+import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=4';
+import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=4';
 
 export class Run {
   constructor(index, progress, events) {
@@ -32,7 +32,7 @@ export class Run {
     while(this.waves.length&&this.waves[0][0]<this.hero.x+7){
       const [x,type,count=1]=this.waves.shift();
       const stats=creatures[type];
-      const boss=type==='carno'||type==='allo';
+      const boss=type==='carno'||type==='allo'||type==='spino';
       for(let i=0;i<count;i++){
         const hp=Math.round(stats.hp*(this.stage.bonus??1));
         this.enemies.push({type,x:x+i*.68,face:-1,hp,maxHp:hp,boss,wind:0,swing:0,hurt:0,rest:.2+i*.22,air:0});

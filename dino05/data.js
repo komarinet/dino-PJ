@@ -7,6 +7,9 @@ export const creatures = {
   trike:  {name:"トリケラトプス", art:"more", row:0, size:2.45, hp:107, damage:15, speed:.48, xp:17, reach:.92, wind:.68, note:"大きな襟と角を構えて前から突く。"},
   stego:  {name:"ステゴサウルス", art:"more", row:1, size:2.75, hp:132, damage:17, speed:.40, xp:20, reach:1.04, wind:.8, note:"背に並ぶ骨板が目印。大きく尾を振る。"},
   allo:   {name:"アロサウルス", art:"more", row:2, size:3.72, hp:505, damage:35, speed:.69, xp:85, reach:1.38, wind:.94, note:"森の奥に巣くう巨体。大あごを開いて飛びかかる。"},
+  dilo:   {name:"ディロフォサウルス", art:"newdinos", row:0, size:2.10, hp:110, damage:13, speed:1.2, xp:21, reach:1.11, wind:.49, note:"赤い岩の道に現れ、何頭かで走り寄ってくるよ。ほえ声でまとめて押し返そう。"},
+  para:   {name:"パラサウロロフス", art:"newdinos", row:1, size:2.69, hp:168, damage:18, speed:.76, xp:24, reach:1.14, wind:.75, note:"かぶりを振って、横から体当たりするよ。構えに入ったら必殺技を当ててみよう。"},
+  spino:  {name:"スピノサウルス", art:"newdinos", row:2, size:4.15, hp:710, damage:40, speed:.70, xp:118, reach:1.53, wind:1.38, note:"月明かりの沼を守るボス。口を大きく開いたら、長いあごで大きく踏み込んでくるよ。"},
 };
 export const skills = [
   {name:"ほえ声", level:1, effect:"roar", damage:30, cooldown:8, range:4.3, icon:0},
@@ -29,6 +32,16 @@ export const stages = [
     [113,"small",5], [133,"armor",2], [152,"raptor",4], [174,"stego",2], [193,"allo"],
     [217,"trike",3], [239,"carno"], [264,"raptor",4], [287,"armor",3], [325,"allo"],
   ], springs:[81,161,250,300]},
+  {name:"赤い岩の道", biome:"badlands", length:291, speed:2.84, bonus:1.65, enemies:[
+    [14,"dilo",2], [36,"raptor",3], [54,"dilo",3], [76,"armor",2], [92,"para"],
+    [119,"dilo",4], [145,"stego",2], [166,"para",2], [185,"raptor",3], [206,"dilo",4],
+    [229,"trike",2], [253,"para",2], [288,"carno"],
+  ], springs:[83,149,218,273]},
+  {name:"月明かりの沼", biome:"wetlands", length:327, speed:2.83, bonus:1.86, enemies:[
+    [16,"para",2], [40,"dilo",3], [62,"armor",2], [82,"raptor",3], [102,"para",2],
+    [127,"dilo",4], [153,"allo"], [181,"para",2], [202,"stego",3], [226,"dilo",4],
+    [250,"para",2], [275,"armor",2], [298,"raptor",4], [324,"spino"],
+  ], springs:[71,135,170,236,311]},
 ];
 export const xpFor = level => 22 + 18*(level-1) + 11*(level-1)**2;
 export const healthFor = level => 88 + (level-1)*20;

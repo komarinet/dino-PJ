@@ -1,4 +1,4 @@
-import {creatures} from './data.js?v=3';
+import {creatures} from './data.js?v=4';
 const asset = file => new URL('assets/'+file, import.meta.url);
 const loadImage = url => new Promise((resolve,reject) => {
   const image = new Image();
@@ -8,21 +8,20 @@ const loadImage = url => new Promise((resolve,reject) => {
 });
 const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
 const edgeOffsets=[[-3,0],[3,0],[0,-3],[0,3],[-2,-2],[2,-2],[-2,2],[2,2]];
-const isDinosaur = key => key==='rex'||key==='rexskills'||key==='enemies'||key==='more'||key.endsWith('-fall');
+const isDinosaur = key => key==='rex'||key==='rexskills'||key==='enemies'||key==='more'||key==='newdinos'||key.endsWith('-fall');
 
 export class View {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', {alpha:false});
-    this.gallery = [];
     this.dinosaurFrames = new Map();
   }
   async load() {
-    const response = await fetch(asset('atlas.json'));
+    const response = await fetch(asset('atlas.json?v=4'));
     if(!response.ok) throw Error('Atlas unavailable');
     this.atlas = await response.json();
     const keys = Object.keys(this.atlas);
-    const biomes=['valley','forest','ash'];
+    const biomes=['valley','forest','ash','badlands','wetlands'];
     const files=[...keys,...biomes];
     const pictures=await Promise.all(files.map(key=>loadImage(asset(key+'.webp'))));
     this.images=Object.fromEntries(files.map((key,i)=>[key,pictures[i]]));
@@ -253,18 +252,15 @@ export class View {
     if(actor.wind>0) return 2;
     return actor.moving? Math.floor(time*8+actor.x)%2 : 0;
   }
-  updateGallery(time) {
-    for(const {card,type,effect} of this.gallery){
-      const c=card.getContext('2d');
-      c.clearRect(0,0,card.width,card.height);
-      const cycle=Math.floor(time*3)%12;
-      if(effect){
-        const phase=Math.floor(time*6)%9;
-        if(phase<4) this.sprite(c,effect,phase,card.width/2,card.height*.8,card.width*.50);
-        continue;
-      }
-      const index=type.art==='rex'?(cycle<8?cycle:cycle===10?9:8):type.row*4+(cycle<8?cycle%2:cycle<10?2:3);
-      this.sprite(c,type.art,index,card.width/2,card.height*.90,card.width*.85);
-    }
+  guidePose(canvas,type){
+    const c=canvas.getContext('2d');
+    const atlas=this.atlas[type.art];
+    const index=type.art==='rex'?8:type.row*4;
+    const {width,height}=canvas;
+    const [, , sw,sh]=atlas.frames[index];
+    const pivot=atlas.pivot??.5;
+    const scale=Math.min(width*.88/(sw+10),height*.85/(sh+10));
+    c.clearRect(0,0,width,height);
+    this.sprite(c,type.art,index,width/2+(pivot-.5)*sw*scale,height/2+sh*scale/2,atlas.width*scale);
   }
 }
