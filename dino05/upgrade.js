@@ -1,4 +1,4 @@
-import {skills} from './data.js?v=4';
+import {skills} from './data.js?v=7';
 
 export const POINTS_PER_LEVEL=2;
 export const MAX_SKILL_RANK=5;
