@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#132320">
 <meta name="description" content="倒れるたびに成長する、ティラノの横スクロールアクション。">
 <title>ティラノの谷</title>
-<link rel="stylesheet" href="style.css?v=4">
-<script type="module" src="game.js?v=4"></script>
+<link rel="stylesheet" href="style.css?v=7">
+<script type="module" src="game.js?v=7"></script>
 </head>
 <body>
 <main id="game">
@@ -20,25 +20,36 @@
     </div>
     <div class="route">
       <strong id="stage"></strong>
-      <div class="meter travel"><i id="progress"></i></div>
+      <div class="meter travel"><i id="progress"></i><b id="midMark" title="中ボス"></b><b id="bigMark" title="大ボス"></b></div>
     </div>
     <div class="hud-actions">
       <button class="small fullscreen-toggle" type="button" data-fullscreen aria-label="全画面">⛶</button>
       <button class="small" id="pause" aria-label="一時停止">Ⅱ</button>
     </div>
   </header>
+  <div id="bossEntrance" role="status" hidden><span id="bossRole"></span><strong id="bossTitle"></strong></div>
   <div id="notice" role="status" hidden></div>
   <div id="boss" hidden><strong id="bossName"></strong><div class="meter hp"><i id="bossHp"></i></div></div>
-  <div id="controls" hidden><div id="skills"></div></div>
+  <div id="controls" hidden><button id="guard" class="skill guard" type="button"><span aria-hidden="true">◈</span><span><strong>まもる</strong><small id="guardStatus"></small></span></button><div id="skills"></div></div>
   <section class="overlay intro" id="intro">
     <div class="intro-content">
       <h1>ティラノの谷</h1>
       <p class="lede">倒れても経験値は残る。強くなって谷の奥へ。</p>
-      <div class="actions"><button class="primary" id="start" disabled>読み込み中</button><button id="encyclopedia">恐竜図鑑</button><button type="button" data-fullscreen>全画面</button></div>
-      <p class="help" id="introHelp">移動とかみつきは自動。ここぞというときに必殺技。</p>
+      <div class="actions"><button class="primary" id="start" disabled>読み込み中</button><button id="fresh" type="button" hidden>最初から</button><button id="encyclopedia">恐竜図鑑</button><button type="button" data-fullscreen>全画面</button></div>
+      <button id="extraContinue" class="extra-continue" type="button" hidden>新しい冒険の続き</button>
+      <label id="stagePicker" class="stage-picker" hidden><span>ステージ</span><select id="stageChoice" aria-label="ステージ"></select></label>
+      <p class="help" id="introHelp">かみつきは自動。敵の攻撃に合わせて「まもる」。</p>
     </div>
-    <span class="version">Ver. 4</span>
+    <span class="version">Ver. 7</span>
   </section>
+  <dialog class="panel restart-confirm" id="restartConfirm" aria-labelledby="restartTitle">
+    <h2 id="restartTitle">もう一度、最初から？</h2>
+    <p id="restartMessage">新しい冒険の記録を入れ替えます。タイトルの「続きから」の記録は残ります。</p>
+    <form method="dialog" class="actions">
+      <button type="submit" value="cancel" autofocus>やめる</button>
+      <button type="submit" class="primary" id="restartOK" value="restart">最初から</button>
+    </form>
+  </dialog>
   <section class="overlay modal" id="result" hidden>
     <div class="panel result-panel">
       <div class="result-grid">
@@ -58,7 +69,7 @@
     </div>
   </section>
   <section class="overlay modal" id="paused" hidden>
-    <div class="panel"><h2>ひと休み</h2><div class="actions"><button class="primary" id="resume">再開</button><button type="button" data-fullscreen>全画面</button><button id="pauseHome">タイトルへ</button></div></div>
+    <div class="panel"><h2>ひと休み</h2><div class="actions"><button class="primary" id="resume">再開</button><button type="button" data-fullscreen>全画面</button><button id="soundToggle" type="button">音声：オン</button><button id="pauseHome">タイトルへ</button></div></div>
   </section>
   <section class="overlay modal" id="gallery" hidden>
     <div class="panel field-guide">

@@ -102,3 +102,30 @@ rt{font-size:.55em;letter-spacing:0}
 #portraitGuide{margin-inline-start:6px}
 
 .guide-description ruby{white-space:nowrap}
+
+#controls{display:flex;align-items:flex-end;justify-content:space-between;gap:.65rem;left:max(14px,env(safe-area-inset-left));pointer-events:none}
+#controls button{pointer-events:auto}
+#guard{flex:none;min-width:76px}
+#guard>span:first-child{color:#9aebd8;font-size:1.4rem}
+.stage-picker{display:flex;align-items:center;gap:.6rem;margin-top:.75rem;color:#ffefc7;font-size:.9rem}
+.stage-picker select{width:min(100%,265px);padding:.48rem .45rem;border:1px solid #e2c78d7d;border-radius:7px;background:#142923;color:#fff4d9;font:inherit;min-height:39px}
+@media(max-height:310px){.intro .help{margin:.34rem 0 0}.stage-picker{margin-top:.38rem}.stage-picker select{min-height:32px;padding:.25rem}}
+
+.travel{position:relative;height:9px;overflow:visible;margin:8px 2px 4px}.travel i{height:9px}
+.travel b{position:absolute;top:-2px;width:12px;height:12px;border:1px solid #c9af7b;background:#263630;transform:translateX(-50%) rotate(45deg);border-radius:1px}
+#midMark{left:46%}
+#bigMark{left:98%;width:14px;height:14px;top:-3px}
+.travel b.cleared{background:#ffd77d;box-shadow:0 0 8px #ffc467}
+#bossEntrance{position:absolute;z-index:3;left:50%;top:44%;width:min(88%,760px);transform:translate(-50%,-50%);display:grid;justify-items:center;gap:.16em;text-align:center;pointer-events:none;filter:drop-shadow(0 3px 6px #0b1211);animation:boss-arrival .27s ease-out both}
+#bossEntrance span{min-width:6em;padding:.23rem .85rem;background:#1b654f;border:1px solid #c1f0be;color:#fff6d8;font-weight:900}
+#bossEntrance[data-role=big] span{background:#802e24;border-color:#ffcf7c}
+#bossEntrance strong{display:block;max-width:100%;font-size:clamp(1.65rem,6.3vw,4.1rem);line-height:1.12;color:#ffedbc;text-shadow:0 2px 1px #281c17,0 0 13px #231814;overflow-wrap:anywhere}
+@keyframes boss-arrival{from{opacity:0;transform:translate(-50%,-42%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+#bossEntrance{animation:none}
+#bossEntrance span{border-radius:4px;box-shadow:0 2px 8px #091614a0}
+#bossEntrance[data-role=big] strong{color:#ffe5a3;text-shadow:0 2px 0 #730e0e,0 0 13px #2a0d08}
+.extra-continue{margin-top:.55rem;font-size:.89rem;padding:.35rem .68rem;min-height:36px}
+.restart-confirm{margin:auto;width:min(90%,450px);background:#132a27;border:1px solid #d5b777;color:#fff0cb}
+.restart-confirm::backdrop{background:#071312c7}
+@media(max-height:340px){.extra-continue{margin-top:.35rem;min-height:30px;padding:.25rem .55rem}.intro .actions button{padding:.4rem .61rem;min-height:36px}}
