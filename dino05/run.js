@@ -1,5 +1,6 @@
-import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=7';
-import {Encounter,specialMove} from './encounters.js?v=8';
+import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=9';
+import {Encounter,bossGap,specialMove} from './encounters.js?v=9';
+import {terrainAt} from './terrain.js?v=9';
 import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=7';
 
 export class Run {
@@ -28,7 +29,7 @@ export class Run {
     this.cooldowns=skills.map(()=>0);
     this.hero={type:'rex', x:0, face:1, hp:healthFor(progress.level), maxHp:healthFor(progress.level), attack:0, skill:0, hurt:0, air:0};
     this.waves=[...this.stage.enemies];
-    this.fossils=[];this.encounter=null;this.midWon=false;this.completedMid=false;this.bigWon=false;this.shake=0;this.foot=0;
+    this.fossils=[];this.encounter=null;this.midWon=false;this.completedMid=false;this.bigWon=false;this.shake=0;
   }
   get exitAt(){return this.camera+(this.viewExit??9);}
   sound(id,priority=false){this.events.sound?.(id,priority);}
@@ -79,13 +80,14 @@ export class Run {
       hero.hurt=.28;
       hero.stagger=heavy?.23:.10;
       const push=enemy.boss?(heavy?.77:0):creatures[enemy.type].rush?.46:.20;
-      hero.x=Math.max(this.encounter?.min??0,hero.x+(enemy.x>hero.x?-1:1)*push);
+      this.moveHero((enemy.x>hero.x?-1:1)*push);
       this.sound(heavy?'player-hurt-heavy':'player-hurt-light');
       this.emit('impact',hero.x,.24,enemy.boss?1.56:.82,.45,enemy.face<0);
     }
     hero.hp=Math.max(0,hero.hp-raw);
     this.received+=raw;
     this.hits.push({x:hero.x,label:raw,time:.70,hero:true});
+    this.coverFlash((hero.x*3+enemy.x)*.25,.52);
   }
   gain(amount) {
     this.earned+=amount;
@@ -110,13 +112,14 @@ export class Run {
     this.events.save();
   }
   damage(enemy, amount, fromSkill=false, knockback=true) {
-    if(enemy.hp<=0||enemy.submerged)return false;
+    if(enemy.hp<=0||enemy.submerged||enemy.arrival)return false;
     const armor=(enemy.type==='armor'||enemy.type==='kentro'&&enemy.wind>0) && !fromSkill ? .57 : 1;
     const hit=Math.max(1,Math.round(amount*armor));
     if(armor<1)this.sound('armor-deflect');
     enemy.hp=Math.max(0,enemy.hp-hit);
     enemy.hurt=.29;
     this.hits.push({x:enemy.x,label:hit,time:.72});
+    this.coverFlash((enemy.x*3+this.hero.x)*.25,.48);
     if(enemy.hp===0){
       enemy.dead=0;
       if(!enemy.decoy)this.gain(enemy.arena?(enemy.arena.pack?creatures[enemy.type].xp:Math.round(75+this.index*31)):creatures[enemy.type].xp);
@@ -131,16 +134,34 @@ export class Run {
     }
     if(enemy.arena&&enemy.type==='cerato'&&!enemy.called&&enemy.hp<enemy.maxHp*.50){
       enemy.called=true;
-      this.addEnemy('raptor',Math.min(enemy.arena.max,enemy.x+1),-1,.35,false,{support:enemy.arena});
-      this.addEnemy('small',Math.min(enemy.arena.max,enemy.x+1.5),-1,.60,false,{support:enemy.arena});
+      this.addEnemy('raptor',Math.min(enemy.arena.max,enemy.x+1),-1,.35,false,{support:enemy.arena,formation:1});
+      this.addEnemy('small',Math.min(enemy.arena.max,enemy.x+1.5),-1,.60,false,{support:enemy.arena,formation:1});
       this.emit('warning',enemy.x,0,1.6,.8);
       this.sound('raptor-approach-right');
     }
     if(fromSkill){
       enemy.wind=0;enemy.swing=0;enemy.rest=enemy.boss?1.13:.78;
-      if(knockback)enemy.x+=(enemy.x<this.hero.x?-1:1)*(enemy.boss?.24:.60);
+      if(knockback)enemy.x+=(enemy.formation??(enemy.x<this.hero.x?-1:1))*(enemy.boss?.24:.60);
     }
     return true;
+  }
+  coverFlash(x,y){
+    const terrain=terrainAt(this.index,x);
+    if(terrain==='forest'||terrain==='fog'||terrain==='grass')this.emit('hit-flash',x,y,1,.19);
+  }
+  footsteps(actor,dt){
+    if(!actor.moving||actor.hidden||actor.submerged||actor.air>.12)return;
+    actor.foot=(actor.foot??0)-dt;
+    if(actor.foot>0)return;
+    actor.foot=actor===this.hero?.30:.43;
+    const terrain=terrainAt(this.index,actor.x);
+    if(terrain==='shallows'){
+      this.emit('water',actor.x,-.02,actor===this.hero?.57:Math.min(1.10,creatures[actor.type].size*.36),.43);
+      this.sound('footstep-shallow');
+    }else if(actor===this.hero){
+      const hard=['ridge','tunnel','cliff'].includes(terrain)||['ash','badlands'].includes(this.stage.biome);
+      this.sound(terrain==='bridge'?'landing':hard?'footstep-rock':'footstep-soil');
+    }
   }
   cast(index) {
     const s=skills[index],hero=this.hero;
@@ -184,6 +205,8 @@ export class Run {
     this.shake=Math.max(0,this.shake-dt);
     if(!this.encounter)this.spawn();
     if(this.encounter?.step(dt)){
+      this.footsteps(hero,dt);
+      for(const enemy of this.enemies)if(enemy.hp>0)this.footsteps(enemy,dt);
       this.advanceEffects(dt);
       this.enemies=this.enemies.filter(e=>e.hp>0);
       if(this.encounter?.phase==='intro'&&this.encounter.entrance.elapsed>0)this.followFight(dt);
@@ -203,9 +226,9 @@ export class Run {
       this.strikeSkill(hero.pending);
       delete hero.pending;
     }
-    const alive=this.enemies.filter(e=>e.hp>0&&!e.submerged);
+    const alive=this.enemies.filter(e=>e.hp>0&&!e.submerged&&!e.arrival);
     const target=alive.reduce((nearest,e)=>Math.abs(e.x-hero.x)<Math.abs((nearest?.x??Infinity)-hero.x)?e:nearest,null);
-    const reach=target?.boss?(target.type==='giga'?2.05:1.69):1.15;
+    const reach=target?.arena?Math.max(1.69,bossGap(target)+.43):target?.support?1.30:1.15;
     const direction=target&&target.x<hero.x?-1:1;
     hero.moving=false;
     if(hero.skill<=0&&this.guardTime===0&&hero.stagger===0&&!hero.attack){
@@ -218,21 +241,18 @@ export class Run {
         hero.face=this.encounter?direction:1;
         const clearingFamiliarGround=hero.x<this.retryDistance&&!this.encounter;
         hero.moving=true;
-        hero.x+=hero.face*dt*this.stage.speed*(clearingFamiliarGround?1.28:1);
+        this.moveHero(hero.face*dt*this.stage.speed*(clearingFamiliarGround?1.28:1));
         if(!this.encounter)hero.x=Math.min(this.stage.encounters[this.completedMid?1:0].at,hero.x);
       }
     }
-    if(hero.moving){
-      this.foot-=dt;
-      if(this.foot<=0){
-        this.foot=.30;
-        this.sound(this.stage.biome==='wetlands'||this.stage.biome==='shore'?'footstep-shallow':this.stage.biome==='ash'||this.stage.biome==='badlands'?'footstep-rock':'footstep-soil');
-      }
-    }
+    this.footsteps(hero,dt);
     for(const enemy of [...this.enemies]){
       if(enemy.dead!==undefined){enemy.dead+=dt;continue;}
       if(hero.hp<=0) break;
+      if(enemy.arrival)continue;
       this.updateEnemy(enemy,dt);
+      if((enemy.arena||enemy.support)&&enemy.hp>0)this.keepArenaSpacing(enemy);
+      this.footsteps(enemy,dt);
     }
     if(hero.hp<=0){
       this.over=dt;
@@ -250,20 +270,39 @@ export class Run {
     this.enemies=this.enemies.filter(e=>!(e.dead>.85));
     this.items=this.items.filter(i=>!i.used&&i.x>hero.x-8);
     this.advanceEffects(dt);
-    for(const h of this.hits) h.time-=dt;
-    this.hits=this.hits.filter(h=>h.time>0);
     this.furthest=Math.max(hero.x,this.furthest);
     if(this.encounter){
       hero.x=Math.max(this.encounter.min,Math.min(this.encounter.max,hero.x));
-      for(const enemy of this.enemies)enemy.x=Math.max(this.encounter.min-.16,Math.min(this.encounter.max,enemy.x));
+      for(const enemy of this.enemies){
+        if(!enemy.arrival&&enemy.hp>0&&(enemy.arena||enemy.support))this.keepArenaSpacing(enemy);
+      }
       if(this.encounter.phase==='fight'&&!this.encounter.nextWaveAt&&this.encounter.units.every(e=>e.hp<=0)&&!this.enemies.some(e=>e.hp>0))this.encounter.finish();
       if(this.encounter.phase==='fight')this.followFight(dt);
     }else this.camera+=(hero.x-this.camera)*Math.min(1,dt*7);
   }
+  moveHero(delta){
+    const h=this.hero;
+    const arena=this.encounter;
+    if(!arena){h.x=Math.max(0,h.x+delta);return;}
+    const direction=Math.sign(delta);
+    let distance=Math.abs(delta);
+    for(const enemy of this.enemies){
+      if(enemy.hp<=0||enemy.submerged||enemy.arrival||enemy.formation!==direction||
+         (enemy.arena!==arena&&enemy.support!==arena))continue;
+      distance=Math.min(distance,Math.max(0,(enemy.x-h.x)*direction-bossGap(enemy)));
+    }
+    h.x=Math.max(arena.min,Math.min(arena.max,h.x+direction*distance));
+  }
+  keepArenaSpacing(enemy){
+    const arena=enemy.arena??enemy.support;
+    const x=Math.max(arena.min-.16,Math.min(arena.max,enemy.x));
+    const edge=this.hero.x+enemy.formation*bossGap(enemy);
+    enemy.x=enemy.formation>0?Math.max(x,edge):Math.min(x,edge);
+  }
   followFight(dt){
     const e=this.encounter;
     const hero=this.hero.x;
-    const live=e.units.filter(enemy=>enemy.hp>0);
+    const live=e.units.filter(enemy=>enemy.hp>0&&!enemy.arrival);
     const targets=e.phase==='intro'?live.map(enemy=>enemy.entryX):
       live.map(enemy=>enemy.type==='mosa'&&enemy.submerged?e.origin+2.45:enemy.x);
     const midpoint=(Math.min(hero,...targets)+Math.max(hero,...targets))*.5;
@@ -293,6 +332,8 @@ export class Run {
   advanceEffects(dt){
     for(const effect of this.effects) effect.age+=dt;
     this.effects=this.effects.filter(effect=>effect.age<effect.duration);
+    for(const hit of this.hits)hit.time-=dt;
+    this.hits=this.hits.filter(hit=>hit.time>0);
   }
   updateEnemy(enemy,dt) {
     const hero=this.hero,type=creatures[enemy.type];
@@ -309,7 +350,22 @@ export class Run {
       if(!enemy.leap) enemy.rest=.40;
       return;
     }
-    const attackReach=type.ranged?(enemy.arena?1.92:3.05):type.reach+(enemy.boss?.59:type.rush?.54:.20);
+    const gap=enemy.arena||enemy.support?bossGap(enemy):0;
+    const baseReach=type.ranged?(enemy.arena?1.92:3.05):type.reach+(enemy.boss?.59:type.rush?.54:.20);
+    const attackReach=Math.max(gap+.19,baseReach);
+    const arena=enemy.arena;
+    const raptorPack=arena?.type==='raptor';
+    const stand=raptorPack?gap+.26+(enemy.lineSlot??0)*.55:gap+.23+(enemy.packingOffset??0);
+    if(raptorPack&&!enemy.wind&&!enemy.swing&&Math.abs(distance-stand)>.09){
+      enemy.x+=enemy.formation*Math.sign(stand-distance)*Math.min(Math.abs(distance-stand),dt*(distance>stand?2.15:1.78));
+      enemy.moving=true;
+      return;
+    }
+    if(gap&&!raptorPack&&enemy.boss&&!enemy.wind&&!enemy.swing&&enemy.rest>0&&distance<stand-.04){
+      enemy.x+=enemy.formation*Math.min(stand-distance,dt*1.45);
+      enemy.moving=true;
+      return;
+    }
     if(enemy.wind>0){
       enemy.wind-=dt;
       if(enemy.wind>0) return;
@@ -329,7 +385,7 @@ export class Run {
       if(['carno','cerato','dilo'].includes(enemy.type))this.sound('charge');
       if(['para','trike','iguano'].includes(enemy.type))this.sound('body-slam');
       if(enemy.boss||type.rush) {
-        enemy.x+=enemy.face*Math.min(distance*.60,enemy.boss?.98:.66);
+        enemy.x+=enemy.face*Math.min(distance*.60,enemy.boss?.98:.66,Math.max(0,distance-gap));
         this.emit('shock',enemy.x,.12,enemy.boss?2.05:1.48,.54,enemy.face<0);
       }
       if(type.ranged) this.emit('spray',enemy.x+enemy.face*distance*.6,.34,2.25,.49,enemy.face<0);
@@ -342,15 +398,18 @@ export class Run {
         );
         this.takeHit(enemy,Math.round(type.damage*pressure),heavy);
       }
+      if(raptorPack&&enemy.hp>0)arena.raptorStruck(enemy);
       return;
     }
     if(enemy.swing>0) return;
     enemy.face=d<0?-1:1;
-    if(!enemy.arena&&enemy.type==='raptor'&&!enemy.jumped&&distance<1.42&&distance>.7&&hero.x<enemy.x){
+    if(!enemy.arena&&!enemy.support&&!(this.index===1&&this.completedMid)&&enemy.type==='raptor'&&!enemy.jumped&&distance<1.42&&distance>.7&&hero.x<enemy.x){
       enemy.leap=.48;enemy.jumped=true;return;
     }
     if(distance<=attackReach){
-      if(!enemy.rest){
+      const attackTurn=!raptorPack||enemy.lineSlot===0&&(enemy.formation===arena.raptorTurn||
+        !arena.units.some(unit=>unit.hp>0&&unit.formation===arena.raptorTurn));
+      if(!enemy.rest&&attackTurn){
         enemy.wind=type.wind*(enemy.boss?.94:.90);
         if(enemy.boss||type.rush)this.emit('warning',enemy.x,-.03,.92,enemy.wind);
         const cue={small:'enemy-pounce',carno:'ground-scrape',pachy:'headbutt',stego:'tail-whoosh',kentro:'tail-whoosh',armor:'club-impact',giga:'giga-breath',trike:'ground-scrape'}[enemy.type];

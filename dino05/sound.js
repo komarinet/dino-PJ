@@ -17,7 +17,7 @@ export function trackFor(run,page){
     }
     return tracks[run.index];
   }
-  if(fight.phase!=='fight')return null;
+  if(fight.phase!=='fight'&&fight.phase!=='reinforcements')return null;
   return fight.role==='mid'?'11-miniboss-common':fight.decoy?'12-boss-common':special[run.index]??'12-boss-common';
 }
 export class Sound {

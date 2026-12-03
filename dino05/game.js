@@ -1,10 +1,10 @@
-import {creatures,skills,stages,xpFor} from './data.js?v=7';
-import {Run} from './run.js?v=8';
-import {View} from './view.js?v=8';
+import {creatures,skills,stages,xpFor} from './data.js?v=9';
+import {Run} from './run.js?v=9';
+import {View} from './view.js?v=9';
 import {canPlay} from './layout.js';
 import {MAX_SKILL_RANK,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=7';
 import {withRuby} from './ruby.js';
-import {Sound,trackFor} from './sound.js?v=8';
+import {Sound,trackFor} from './sound.js?v=9';
 import {loadSlot,newProgress,saveSlot} from './save.js?v=7';
 import {Guide} from './guide.js?v=7';
 
@@ -303,9 +303,10 @@ function updateHud(){
     }
   }else delete $('bossTitle').dataset.banner;
   const fight=encounter?.phase==='fight';
-  $('boss').hidden=!fight;
+  const showBoss=fight||encounter?.phase==='reinforcements';
+  $('boss').hidden=!showBoss;
   $('controls').hidden=Boolean(encounter&&!fight);
-  if(fight){
+  if(showBoss){
     $('bossName').textContent=encounter.name;
     $('bossHp').style.width=(encounter.fraction*100)+'%';
   }

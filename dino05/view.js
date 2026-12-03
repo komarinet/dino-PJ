@@ -1,6 +1,7 @@
-import {creatures} from './data.js?v=7';
-import {boneOrder} from './encounters.js?v=8';
+import {creatures} from './data.js?v=9';
+import {boneOrder} from './encounters.js?v=9';
 import {landscapeLight,drift,burst} from './visuals.js?v=7';
+import {groundHeight,sceneryBlend,surfaceFrame,hitFlash} from './terrain.js?v=9';
 const asset = file => new URL('assets/'+file, import.meta.url);
 const loadImage = url => new Promise((resolve,reject) => {
   const image = new Image();
@@ -19,14 +20,14 @@ export class View {
     this.dinosaurFrames = new Map();
   }
   async load() {
-    const response = await fetch(asset('atlas.json?v=7'));
+    const response = await fetch(asset('atlas.json?v=9'));
     if(!response.ok) throw Error('Atlas unavailable');
     this.atlas = await response.json();
     const layout=await fetch(asset('fossil-layout.json?v=7'));
     if(!layout.ok)throw Error('Fossil layout unavailable');
     this.fossilLayout=await layout.json();
     const keys = Object.keys(this.atlas);
-    const biomes=['valley','forest','ash','badlands','wetlands','shore'];
+    const biomes=['valley','forest','ash','badlands','wetlands','shore','terrain-ridge','terrain-cave','terrain-mist','terrain-cliff'];
     const files=[...keys,...biomes];
     const pictures=await Promise.all(files.map(key=>loadImage(asset(key+'.webp'))));
     this.images=Object.fromEntries(files.map((key,i)=>[key,pictures[i]]));
@@ -94,23 +95,22 @@ export class View {
   }
   scenery(run, time) {
     const {ctx:c,w,h,ground:g} = this;
-    const biome=run?.stage.biome??'valley';
-    const b=this.images[biome];
-    const camera = run?.camera ?? 0;
-    c.fillStyle = '#253833'; c.fillRect(0,0,w,h);
-    const scale = Math.max(w/b.width,h/b.height)*1.14;
-    const bw = b.width*scale, bh=b.height*scale;
+    const camera=run?.camera??0;
+    c.fillStyle='#253833';c.fillRect(0,0,w,h);
     const arenaPan=run?.encounter?(camera-run.encounter.origin)*this.unit*.34:0;
     const shake=run?.shake>0?Math.sin(run.shake*92)*run.shake*13:0;
-    const offset=clamp((bw-w)*(run?.stage ? .15+.65*clamp(camera/(run.stage.length+8),0,1) : .50)+arenaPan-shake,0,bw-w);
-    c.drawImage(b,-offset,clamp(g-bh*.79,h-bh,0),bw,bh);
-    if(run?.index===4){
-      const moonX=w*.67-camera*this.unit*.025;
-      this.sprite(c,'arrival-props',8,moonX,h*.36,this.unit*.69);
-      c.save();c.globalCompositeOperation='screen';c.globalAlpha=.52+.11*Math.sin(time*2.1);
-      this.sprite(c,'arrival-props',9,moonX,g-h*.085,this.unit*2.12);
-      c.restore();
-    }
+    const altitude=run?groundHeight(run.index,run.hero.x)*this.unit*.14:0;
+    const background=(key,amount=1)=>{
+      const b=this.images[key];
+      const scale=Math.max(w/b.width,h/b.height)*1.14;
+      const bw=b.width*scale,bh=b.height*scale;
+      const offset=clamp((bw-w)*(run?.stage?.length ? .15+.65*clamp(camera/(run.stage.length+8),0,1) : .50)+arenaPan-shake,0,bw-w);
+      c.globalAlpha=amount;
+      c.drawImage(b,-offset,clamp(g-bh*.79+altitude,h-bh,0),bw,bh);
+    };
+    background(run?.index===4?'terrain-mist':run?.stage.biome??'valley');
+    if(run?.index!==4&&run)for(const scene of sceneryBlend(run.index,run.hero.x))background(scene.image,scene.amount);
+    c.globalAlpha=1;
     const fog = c.createLinearGradient(0,g-h*.36,0,g+h*.04);
     fog.addColorStop(0,'#728f8c00');
     fog.addColorStop(.44,'#627d7970');
@@ -153,10 +153,10 @@ export class View {
       this.sprite(this.ctx,'terrain',index,i*step-position,y,this.unit*size*(2+(index%3)*.45));
     }
   }
-  shadow(x,y,width) {
+  shadow(x,y,width,angle=0) {
     const c=this.ctx;
     c.fillStyle='#121b16a0'; c.beginPath();
-    c.ellipse(x,y,width*.32,width*.048,0,0,Math.PI*2); c.fill();
+    c.ellipse(x,y,width*.32,width*.048,angle,0,Math.PI*2); c.fill();
   }
   render(run, time, intro) {
     if(!this.background || !this.w) return;
@@ -176,32 +176,37 @@ export class View {
     } else {
       const lead=Math.max(this.w*.25,this.unit*1.53);
       const screenX=x=>lead+(x-run.camera)*this.unit;
+      const terrain=surfaceFrame(this,run,screenX);
+      const groundAt=terrain.height;
       const shake=run.shake>0?Math.sin(run.shake*92)*run.shake*13:0;
       c.save();c.translate(shake,0);
-      this.drawFossils(run,screenX);
+      terrain.floor(time);
+      this.drawFossils(run,screenX,groundAt);
       const entrance=run.encounter?.entrance;
       const introducing=run.encounter?.phase==='intro';
-      if(entrance)this.drawEntrance(entrance,screenX,introducing,false);
+      if(entrance)this.drawEntrance(entrance,screenX,introducing,false,groundAt);
       for(const item of run.items){
         const x=screenX(item.x);
         if(item.used||x<-100||x>this.w+100) continue;
         const grow=1+.10*Math.sin(time*4+item.x);
-        this.sprite(c,'items',item.type,x,this.ground-this.unit*.09+Math.sin(time*4+item.x)*4,this.unit*.47*grow);
+        this.sprite(c,'items',item.type,x,groundAt(item.x)-this.unit*.09+Math.sin(time*4+item.x)*4,this.unit*.47*grow);
       }
-      for(const actor of [...run.enemies,...(introducing?entrance.actors:[]),run.hero]){
+      const actors=[...run.enemies,...(introducing?entrance.actors:[])].sort((a,b)=>(a.lane??0)-(b.lane??0));
+      for(const actor of [...actors,run.hero]){
         const x=screenX(actor.x);
         const isHero=actor===run.hero;
         const type=creatures[actor.type];
         const size=this.unit*type.size*(actor.type==='giga'&&actor.arena?1.85:1);
         if(x<-size||x>this.w+size||actor.hidden||actor.submerged||actor.hp<=0&&actor.arena) continue;
-        const y=this.ground+(actor.air??0)*-this.unit;
+        const footing=groundAt(actor.x)+(actor.lane??0)*this.unit*.24;
+        const y=footing-(actor.air??0)*this.unit;
         const fade=actor.dead===undefined?1:Math.max(0,1-actor.dead/.85);
         c.globalAlpha=fade;
-        this.shadow(x,this.ground,size);
+        this.shadow(x,footing,size,terrain.tilt(actor.x));
         if(actor.wind>0 && !isHero && actor.hp>0){
           const warning=clamp(1-actor.wind/type.wind,.08,1);
           c.strokeStyle=actor.boss?'#ffb46f':'#f4d285';c.lineWidth=2+warning*2;
-          c.beginPath();c.ellipse(x,this.ground+.025*this.unit,size*.45,this.unit*.11,0,0,7);c.stroke();
+          c.beginPath();c.ellipse(x,footing+.025*this.unit,size*.45,this.unit*.11,terrain.tilt(actor.x),0,7);c.stroke();
         }
         let art=type.art;
         let frame;
@@ -220,7 +225,7 @@ export class View {
         }
         if(actor.type==='mosa'&&actor.arena){
           c.save();
-          c.beginPath();c.rect(0,0,this.w,this.ground+this.unit*.09);c.clip();
+          c.beginPath();c.rect(0,0,this.w,footing+this.unit*.09);c.clip();
           this.sprite(c,'mosa-head',frame%4,x-this.unit*.48,y+this.unit*.22,size*.68,false);
           c.restore();
         }else{
@@ -229,7 +234,11 @@ export class View {
             c.shadowColor='#81e2ff';
             c.shadowBlur=Math.max(7,this.dpr*this.unit*.11);
           }
-          this.sprite(c,art,frame,x,y,size,isHero?actor.face===-1:actor.face===1,actor.angle??(actor.lookUp?-.085:0));
+          const flip=isHero?actor.face===-1:actor.face===1;
+          const slope=terrain.tilt(actor.x)*(.78+Number(Boolean(actor.moving))*.10);
+          const gait=actor.moving&&Math.abs(slope)>.055?Math.sin(time*21+actor.x*1.6)*.024:0;
+          const pose=actor.angle??(actor.lookUp?-.085:0);
+          this.sprite(c,art,frame,x,y,size,flip,pose+(flip?-1:1)*(slope+gait));
           if(isHero&&run.guardTime>0)c.restore();
         }
         if(actor.hurt>0 && actor.hp>0 && (Math.floor(actor.hurt*35)%2===0)){
@@ -242,18 +251,34 @@ export class View {
           c.fillStyle='#ef825e';c.fillRect(x-18,y-size*.49,36*actor.hp/actor.maxHp,4);
         }
       }
-      if(entrance)this.drawEntrance(entrance,screenX,introducing,true);
+      if(entrance)this.drawEntrance(entrance,screenX,introducing,true,groundAt);
+      terrain.foreground(time);
+      for(const enemy of run.enemies){
+        if(enemy.hidden||enemy.submerged||enemy.hp<=0||enemy.wind<=0)continue;
+        c.save();
+        c.globalAlpha=.69;
+        c.strokeStyle=enemy.boss?'#ffb46f':'#f4d285';
+        c.lineWidth=2;
+        c.beginPath();c.ellipse(screenX(enemy.x),groundAt(enemy.x)+this.unit*.025,
+          this.unit*creatures[enemy.type].size*.41,this.unit*.10,terrain.tilt(enemy.x),0,7);c.stroke();
+        c.restore();
+      }
       for(const effect of run.effects){
         const x=screenX(effect.x);
+        const ground=groundAt(effect.x);
+        if(effect.key==='hit-flash'){
+          hitFlash(c,x,ground-effect.y*this.unit,this.unit,effect.age/effect.duration);
+          continue;
+        }
         if(!this.atlas[effect.key]){
-          burst(c,effect,x,this.ground,this.unit);
+          burst(c,effect,x,ground,this.unit);
           continue;
         }
         const age=effect.age/effect.duration;
         const index=Math.min(3,Math.floor(age*4));
         c.globalAlpha=age>.73?(1-age)/.27:1;
         if(effect.key==='roar'||effect.key==='beam') c.globalCompositeOperation='screen';
-        this.sprite(c,effect.key,index,x,this.ground-this.unit*effect.y,this.unit*effect.size,effect.flip);
+        this.sprite(c,effect.key,index,x,ground-this.unit*effect.y,this.unit*effect.size,effect.flip);
         c.globalCompositeOperation='source-over';
         c.globalAlpha=1;
       }
@@ -262,7 +287,7 @@ export class View {
           c.globalAlpha=Math.min(1,hit.time*2.5);
           c.font='900 '+Math.round(this.unit*.26)+'px system-ui';
           c.textAlign='center';c.lineWidth=3;c.strokeStyle='#201914';
-          const y=this.ground-this.unit*(.88+(1-hit.time)*.46);
+          const y=groundAt(hit.x)-this.unit*(.88+(1-hit.time)*.46);
           c.strokeText(hit.label,screenX(hit.x),y);
           c.fillStyle=hit.heal?'#a8fac2':hit.hero?'#ff9274':'#ffe799';c.fillText(hit.label,screenX(hit.x),y);
         }
@@ -277,18 +302,14 @@ export class View {
       c.fillStyle=vignette;c.fillRect(0,this.h*.76,this.w,this.h*.24);
     }
   }
-  drawEntrance(entrance,screenX,introducing,front){
-    const c=this.ctx,u=this.unit,g=this.ground;
+  drawEntrance(entrance,screenX,introducing,front,groundAt){
+    const c=this.ctx,u=this.unit;
     const {scene,elapsed:t,plan,encounter}=entrance;
+    const g=groundAt(encounter.origin);
     const x=offset=>screenX(encounter.origin+offset);
-    const prop=(frame,offset,y,width,flip=false,angle=0)=>this.sprite(c,'arrival-props',frame,x(offset),g-y*u,width*u,flip,angle);
+    const prop=(frame,offset,y,width,flip=false,angle=0)=>this.sprite(c,'arrival-props',frame,x(offset),groundAt(encounter.origin+offset)-y*u,width*u,flip,angle);
     const p=(start,end)=>clamp((t-start)/(end-start),0,1);
     if(!front){
-      if(scene==='bridge'&&introducing){
-        c.globalAlpha=.82;
-        for(let i=0;i<4;i++)prop(14,1.8+i*.9,-.12,1.42);
-        c.globalAlpha=1;
-      }
       if(scene==='raptor'&&introducing){
         const rustle=t>1.39&&t<1.82?Math.sin(t*58)*.10:0;
         prop(12,-2.35,-.08,1.62,true,rustle);
@@ -386,13 +407,14 @@ export class View {
       }
     }
   }
-  drawFossils(run,screenX){
+  drawFossils(run,screenX,groundAt){
     const c=this.ctx;
     const sequence=['skull','ribcage','front-limbs','hind-limbs','tail-base','tail-tip'];
     for(const bone of run.fossils){
       const art=this.fossilLayout[bone.type];
       const index=boneOrder.indexOf(bone.type);
       if(!art||index<0||bone.water&&(bone.drop??0)>.94)continue;
+      const ground=groundAt(bone.x);
       const x=screenX(bone.x),width=this.unit*bone.size;
       const [w,h]=art.size;
       if(x<-width||x>this.w+width)continue;
@@ -401,10 +423,10 @@ export class View {
       const drop=bone.drop??0;
       if(drop<.38||!bone.release){
         if(bone.water){
-          c.save();c.beginPath();c.rect(0,0,this.w,this.ground+.12*this.unit);c.clip();
+          c.save();c.beginPath();c.rect(0,0,this.w,ground+.12*this.unit);c.clip();
         }
         const frameWidth=this.atlas.fossils.width*scale;
-        this.sprite(c,'fossils',index,x,this.ground+(bone.water?.16*this.unit:0),frameWidth,direction<0);
+        this.sprite(c,'fossils',index,x,ground+(bone.water?.16*this.unit:0),frameWidth,direction<0);
         if(bone.water)c.restore();
         continue;
       }
@@ -418,8 +440,9 @@ export class View {
         const landY=bone.water?this.unit*.24:-Math.min(sh*scale*.22,this.unit*.13);
         const fall=p*p;
         const px=x+direction*(initialX+(landX-initialX)*p);
-        const py=this.ground+initialY+(landY-initialY)*fall;
-        if(bone.water&&py>this.ground+.07*this.unit)continue;
+        const destination=groundAt(bone.x+direction*landX/this.unit)-ground;
+        const py=ground+initialY+(landY+destination-initialY)*fall;
+        if(bone.water&&py>ground+.07*this.unit)continue;
         this.sprite(c,'fossil-fragments',frame,px,py+sh*scale/2,this.atlas['fossil-fragments'].width*scale,direction<0,p*((order%2?1:-1)*(.28+order*.10)));
       }
     }

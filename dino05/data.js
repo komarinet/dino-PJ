@@ -1,4 +1,4 @@
-export {stages} from './stages.js?v=7';
+export {stages} from './stages.js?v=9';
 
 export const creatures = {
   rex:    {name:"ティラノサウルス", art:"rex", row:0, size:2.3, note:"谷を駆ける主人公。大きなあごと力強い咆哮。"},
