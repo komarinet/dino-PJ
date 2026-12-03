@@ -1,18 +1,18 @@
-import {Entrance} from './entrance.js?v=8';
-import {creatures,biteFor} from './data.js?v=9';
+import {Entrance} from './entrance.js?v=10';
+import {creatures,biteFor,stages} from './data.js?v=10';
 export const bossNames={raptor:'ヴェロキラプトルの群れ',compy:'コンプソグナトゥスの大群',giga:'巨大ギガノトサウルス'};
 export const boneOrder=['small','carno','pachy','raptor','stego','allo','trike','dilo','bary','spino','para','compy','kentro','theri','iguano','mosa','ovi','cerato','armor','giga'];
 
 const packs={raptor:[2,3,4,5],compy:[6,6,7,7]};
 const approach=(from,to,step)=>from+Math.max(-step,Math.min(step,to-from));
-const bodyWidths={raptor:1.06,compy:.86,mosa:1.92,giga:2.20};
+const bodyWidths={raptor:1.06,compy:.86,mosa:1.92,giga:2.20,stego:1.77,trike:1.65};
 export const bossGap=enemy=>bodyWidths[enemy.type]??(.58+creatures[enemy.type].size*.27);
 
 export class Encounter {
   constructor(run,config){
     Object.assign(this,config);
     this.name=this.role==='big'?(bossNames[this.type]??creatures[this.type].name):creatures[this.type].name;
-    this.decoy=this.role==='big'&&this.type==='compy';
+    this.decoy=!this.training&&this.role==='big'&&this.type==='compy';
     if(this.decoy)this.name=creatures.compy.name;
     this.run=run;
     this.elapsed=0;this.battle=0;this.phase='intro';this.wave=0;
@@ -22,6 +22,10 @@ export class Encounter {
     this.max=this.origin+4.6;
     this.pack=this.role==='big'?packs[this.type]:null;
     this.totalHp=Math.round(biteFor(run.stage.level)*(this.role==='mid'?(run.index===9?43:46):this.type==='spino'?101:this.type==='carno'?124:this.type==='raptor'?111:this.type==='compy'?117:this.type==='mosa'?62:86));
+    if(this.training){
+      const scale=this.role==='mid'?18:this.pack?39:30;
+      this.totalHp=Math.round(biteFor(Math.max(stages[this.sourceStage].level,run.progress.level-1))*scale);
+    }
     this.packSize=this.pack?.reduce((sum,count)=>sum+count,0)??1;
     this.raptorTurn=1;
     run.guardTime=0;run.hero.moving=false;run.hero.skill=0;run.hero.attack=0;run.hero.air=0;run.hero.hurt=0;run.hero.stagger=0;
@@ -40,12 +44,12 @@ export class Encounter {
     for(let i=0;i<count;i++){
       const side=this.type==='raptor'&&this.pack&&(i+Number(count===5))%2===1?-1:1;
       const order=columns[side]++;
-      const distance=this.type==='raptor'?1.52+order*.53:this.type==='giga'?3.5:2.45+(this.pack?.22+(i%3)*.33:0);
+      const distance=this.type==='raptor'?1.52+order*.53:this.type==='giga'?3.5:2.45+(this.pack?.15+order*.32:0);
       const x=this.origin+side*distance;
       const hp=Math.floor(this.totalHp/this.packSize)+Number(this.units.length<this.totalHp%this.packSize);
       const enemy=r.addEnemy(this.type,x,-side,.48+i*.19,false,{
         hp,arena:this,bonus:this.role==='big',formation:side,entryX:x,hidden:this.phase==='intro',
-        rotationOrder:order,lane:this.pack?(order%3)*.16:0,packingOffset:this.type==='compy'?(order%3)*.13:0,
+        rotationOrder:order,lane:this.pack?(order%3)*.16:0,lineSlot:order,
       });
       if(this.type==='mosa'){enemy.submerged=true;enemy.phaseCue=null;}
       if(this.phase==='reinforcements'||this.type==='compy'&&this.phase==='fight'){
@@ -85,6 +89,27 @@ export class Encounter {
       }
     }
   }
+  organizeCompys(dt){
+    const line=this.units.filter(unit=>unit.hp>0&&!unit.arrival);
+    for(const [i,unit] of line.entries()){
+      unit.lineSlot=i;
+      unit.lane=approach(unit.lane,(i%3)*.23,dt*.56);
+    }
+  }
+  beginDive(enemy){
+    const r=this.run,h=r.hero;
+    this.phase='dive';this.elapsed=0;
+    this.waterStart=h.x;
+    this.mosa=enemy;
+    r.guardTime=0;
+    h.attack=0;h.skill=0;h.stagger=0;h.hurt=0;h.moving=false;h.face=1;
+    delete h.pending;
+    enemy.wind=0;enemy.swing=0;enemy.submerged=false;
+    r.emit('water',h.x+.65,.05,3.04,.82);
+    r.sound('mosa-bite-splash',true);
+    r.shake=.32;
+    r.events.refresh?.();
+  }
   raptorStruck(enemy){
     const side=enemy.formation;
     const same=this.units.filter(u=>u.hp>0&&u.formation===side);
@@ -96,7 +121,7 @@ export class Encounter {
     this.elapsed+=dt;
     if(this.phase==='intro'){
       if(this.entrance.step(dt)){
-        if(this.type==='mosa')this.battle=1.57;
+        if(this.type==='mosa'){this.battle=1.57;this.units[0].submerged=false;}
         this.phase='fight';this.elapsed=0;r.events.refresh?.();
       }
       return true;
@@ -129,13 +154,61 @@ export class Encounter {
         this.sendWave();
         r.sound('compy-swarm');
       }
-      if(this.type==='compy'&&!this.decoy&&this.wave<this.pack.length&&!this.nextWaveAt&&
+      if(this.type==='compy'&&!this.decoy&&this.pack&&this.wave<this.pack.length&&!this.nextWaveAt&&
          this.units.filter(unit=>unit.hp>0).length<=2)this.nextWaveAt=this.battle+.28;
       this.advanceArrivals(dt);
-      if(this.type==='raptor')this.organizeRaptors(dt);
+      if(this.type==='raptor'&&this.pack)this.organizeRaptors(dt);
+      if(this.type==='compy'&&this.pack&&!this.decoy)this.organizeCompys(dt);
       return false;
     }
+    if(this.phase==='dive'){
+      const p=Math.min(1,this.elapsed/1.75);
+      const enemy=this.mosa;
+      r.waterDepth=p*p*(3-2*p);
+      h.aquatic=true;enemy.aquatic=true;
+      h.angle=Math.sin(Math.PI*p)*.46;
+      h.x=approach(h.x,this.waterStart+1.1,dt*1.1);
+      enemy.x=approach(enemy.x,h.x+2.18,dt*1.25);
+      h.moving=true;enemy.moving=true;
+      r.followFight(dt);
+      if(p===1){
+        this.phase='fight';this.elapsed=0;this.waterStartAt=this.battle;
+        this.underwater=true;
+        delete h.angle;
+        enemy.phaseCue=null;
+        r.events.refresh?.();
+      }
+      return true;
+    }
+    if(this.phase==='resurface'){
+      const p=Math.min(1,this.elapsed/1.54);
+      r.waterDepth=1-p*p*(3-2*p);
+      h.angle=-Math.sin(p*Math.PI)*.55;
+      h.moving=true;h.face=-1;
+      h.x=approach(h.x,this.waterStart-.22,dt*1.25);
+      r.followFight(dt);
+      if(p>=.68&&!this.shoreSplash){
+        this.shoreSplash=true;
+        r.emit('water',h.x,.07,2.5,.81);
+        r.sound('mosa-surface',true);
+      }
+      if(p===1){
+        this.underwater=false;h.aquatic=false;delete h.angle;
+        r.waterDepth=0;
+        this.startVictoryRoar();
+      }
+      return true;
+    }
     if(this.phase==='settle'){
+      if(this.underwater){
+        const fossil=r.fossils.find(bone=>bone.arena===this);
+        if(fossil&&this.elapsed>=1.02)fossil.release=true;
+        if(this.bonesLanded()){
+          this.phase='resurface';this.elapsed=0;
+          r.sound('mosa-dive');
+        }
+        return true;
+      }
       if(this.type==='giga'){
         if(this.elapsed>.48&&this.elapsed<.74){h.face=1;h.moving=true;h.x=Math.max(this.min,h.x-dt*2.7);}
         if(this.elapsed>=.74){h.face=1;h.moving=true;h.x+=dt*8.5;}
@@ -161,6 +234,10 @@ export class Encounter {
       return true;
     }
     if(this.phase==='walk'){
+      if(this.training&&this.elapsed>=.63){
+        r.clearTrainingBoss();
+        return true;
+      }
       h.face=1;h.moving=true;h.x+=dt*3.55;
       const bone=r.fossils.find(f=>!f.water&&f.arena===this&&Math.abs(f.x-h.x)<1.17);
       h.air=bone?Math.cos((h.x-bone.x)/1.17*Math.PI/2)*.27:0;
@@ -173,6 +250,7 @@ export class Encounter {
         h.moving=false;h.air=0;
         this.revealSwarm();
       }else if(this.role==='big'&&h.x>=r.exitAt){
+        r.finishHealth=h.hp/h.maxHp;
         r.gain(82+r.index*17);
         h.hp=h.maxHp;h.air=0;
         r.sound('stage-clear',true);
@@ -185,7 +263,7 @@ export class Encounter {
   bonesLanded(){
     return this.run.fossils
       .filter(bone=>bone.arena===this)
-      .every(bone=>bone.release&&(bone.drop??0)>=(bone.water?1.77:1.16));
+      .every(bone=>bone.release&&(bone.drop??0)>=(bone.underwater?1.56:bone.water?1.77:1.16));
   }
   startVictoryRoar(){
     const r=this.run,h=r.hero;
@@ -206,7 +284,7 @@ export class Encounter {
   }
   defeated(enemy){
     const r=this.run;
-    r.fossils.push({x:enemy.x,type:enemy.type,face:enemy.face,age:0,size:creatures[enemy.type].size*(enemy.type==='giga'?1.85:1),water:enemy.type==='mosa',release:enemy.type!=='giga',arena:this});
+    r.fossils.push({x:enemy.x,type:enemy.type,face:enemy.face,age:0,size:creatures[enemy.type].size*(enemy.type==='giga'?1.85:1),water:enemy.type==='mosa',underwater:this.underwater,release:enemy.type!=='giga'&&!this.underwater,arena:this});
     if(this.units.some(e=>e.hp>0))return;
     if(enemy.decoy){this.finish();return;}
     if(this.pack&&this.wave<this.pack.length){
@@ -247,13 +325,42 @@ export function specialMove(run,enemy,dt){
     run.sound(id,urgent);
   };
   if(enemy.type==='mosa'){
+    if(enemy.arena.underwater){
+      const p=(time-enemy.arena.waterStartAt)%4.65;
+      enemy.submerged=false;
+      enemy.hurt=Math.max(0,enemy.hurt-dt);
+      enemy.face=-1;
+      enemy.moving=p<.68||p>=3.46;
+      enemy.wind=p>=1.48&&p<2.52?2.52-p:0;
+      enemy.swing=p>=2.52&&p<2.85?2.85-p:0;
+      if(p<.68){
+        enemy.x=approach(enemy.x,hero.x+2.6,dt*1.60);
+        cue('mosa-taunt-breath');
+      }else if(p>=1.48&&p<2.52){
+        cue('mosa-bite-warning',true);
+      }else if(p>=2.52&&p<2.85){
+        enemy.x=approach(enemy.x,hero.x+bossGap(enemy),dt*4.9);
+        if(enemy.phaseCue!=='mosa-bite-splash'){
+          cue('mosa-bite-splash');
+          run.emit('shock',hero.x+.8,.31,1.5,.44);
+          if(enemy.x-hero.x<2.8)run.takeHit(enemy,Math.round(30*run.stage.damageFactor),true);
+        }
+      }else if(p>=3.46){
+        enemy.x=approach(enemy.x,hero.x+2.72,dt*.86);
+      }else if(p>=2.85){
+        cue('mosa-taunt-breath');
+      }
+      return true;
+    }
     const p=time%6.65;
     if(p<1.28){
-      enemy.submerged=true;
+      enemy.submerged=true;enemy.rise=0;enemy.wind=0;
       if(p>.56)cue('mosa-swell',true);
       return true;
     }
     enemy.submerged=false;
+    enemy.rise=p<1.56?Math.min(1,(p-1.28)/.28):p>5.47?Math.max(0,(5.72-p)/.25):1;
+    enemy.hurt=Math.max(0,enemy.hurt-dt);
     if(p<1.56){
       cue('mosa-surface',true);
       if(enemy.arena.battle-(enemy.lastSplash??-1)>.24){run.emit('water',enemy.x-1.1,.07,1.04,.28);enemy.lastSplash=time;}
@@ -278,7 +385,7 @@ export function specialMove(run,enemy,dt){
     if(enemy.phaseCue!=='mosa-dive'){
       cue('mosa-dive');run.emit('water',enemy.x-1.1,0,1.6,.66);
     }
-    enemy.submerged=true;
+    enemy.submerged=true;enemy.wind=0;
     return true;
   }
   if(enemy.type==='spino'){

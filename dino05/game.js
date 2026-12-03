@@ -1,12 +1,14 @@
-import {creatures,skills,stages,xpFor} from './data.js?v=9';
-import {Run} from './run.js?v=9';
-import {View} from './view.js?v=9';
+import {creatures,skills,stages,xpFor} from './data.js?v=10';
+import {Run} from './run.js?v=10';
+import {TrainingRun,clearedStages} from './training.js?v=10';
+import {bossNames} from './encounters.js?v=10';
+import {View} from './view.js?v=10';
 import {canPlay} from './layout.js';
-import {MAX_SKILL_RANK,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=7';
+import {MAX_SKILL_RANK,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=10';
 import {withRuby} from './ruby.js';
-import {Sound,trackFor} from './sound.js?v=9';
-import {loadSlot,newProgress,saveSlot} from './save.js?v=7';
-import {Guide} from './guide.js?v=7';
+import {Sound,trackFor} from './sound.js?v=10';
+import {loadSlot,newProgress,saveSlot} from './save.js?v=10';
+import {Guide} from './guide.js?v=10';
 
 const $=id=>document.getElementById(id);
 const slots={main:loadSlot('main',localStorage),extra:loadSlot('extra',localStorage)};
@@ -22,6 +24,56 @@ const sound=new Sound();
 let ready=false,run=null,page='intro',manual=false,blocked=false,pendingRotation=false,notice=0;
 let controls=[];
 let resultMotion=null,pendingRetry=null,screenMessageTimer;
+let worker=null,assessKey='',lastAssessment=null,assessTimer;
+const readinessLabels={easy:'楽に勝てそう',normal:'必殺技で勝てそう',hard:'まだ手ごわい'};
+
+function assessmentTarget(){
+  const index=run.index;
+  const role=player.lastLoss?.[index]==='mid'?'mid':'big';
+  const type=stages[index].encounters[role==='mid'?0:1].type;
+  return {index,role,name:role==='big'?(bossNames[type]??creatures[type].name):creatures[type].name};
+}
+function drawAssessment(){
+  if(!run?.training)return;
+  const {index,role,name}=assessmentTarget();
+  const rank=lastAssessment?.rank;
+  const label=readinessLabels[rank]??(lastAssessment===false?'判定できません':'判定中…');
+  const detail='第 '+(index+1)+' ステージ '+(role==='mid'?'中ボス':'大ボス')+' '+name+' ／ '+label+
+    (lastAssessment?.guardHelps?'。「まもる」も使うと勝ちやすいよ。':'');
+  for(const id of ['trainingReadiness','resultReadiness']){
+    $(id).dataset.rank=rank??'';
+    withRuby($(id),id==='trainingReadiness'?'次のボス：'+label:detail);
+  }
+  withRuby($('trainingDetail'),detail);
+}
+function requestAssessment(immediately=false){
+  if(!run?.training)return;
+  const {index,role}=assessmentTarget();
+  const key=JSON.stringify([slot,index,role,player.level,player.xp,player.skillRanks]);
+  if(key===assessKey)return;
+  assessKey=key;
+  const progress=structuredClone(player);
+  clearTimeout(assessTimer);
+  assessTimer=setTimeout(()=>{
+    try{
+      worker??=new Worker(new URL('./readiness.js?v=10',import.meta.url),{type:'module'});
+      worker.onmessage=({data})=>{
+        if(data.key!==assessKey||!run?.training)return;
+        lastAssessment=data.result??false;
+        drawAssessment();
+      };
+      worker.onerror=()=>{
+        lastAssessment=false;
+        drawAssessment();
+      };
+      worker.postMessage({key,index,role,progress});
+    }catch{
+      lastAssessment=false;
+      drawAssessment();
+    }
+  },immediately?0:850);
+}
+
 const root=$('game');
 const fullscreenTarget=()=>document.fullscreenElement??document.webkitFullscreenElement;
 const fullscreenButtons=[...document.querySelectorAll('[data-fullscreen]')];
@@ -75,9 +127,15 @@ function soundtrack(){
 }
 function show(next){
   page=next;
-  for(const id of ['intro','result','gallery','paused']) $(id).hidden=id!==next;
+  for(const id of ['intro','load','result','gallery','paused']) $(id).hidden=id!==next;
   $('hud').hidden=next!=='play'&&next!=='paused';
   $('controls').hidden=next!=='play';
+  $('endTraining').hidden=!(run?.training&&next==='play');
+  $('trainingReadiness').hidden=!(run?.training&&next==='play');
+  if(next!=='play'){
+    $('trainingDetail').hidden=true;
+    $('trainingReadiness').setAttribute('aria-expanded','false');
+  }
   if(next!=='play') {$('bossEntrance').hidden=true;$('boss').hidden=true;$('notice').hidden=true;}
   soundtrack();
 }
@@ -95,7 +153,7 @@ function orientation(){
     $('rotationText').dataset.hint=hint;
   }
   if(blocked&&page==='intro') pendingRotation=true;
-  if(!blocked&&pendingRetry!==null){start(pendingRetry);}
+  if(!blocked&&pendingRetry!==null){start(pendingRetry.index,pendingRetry.training);}
   else if(previous&&!blocked&&pendingRotation&&ready&&page==='intro'){autoStart();}
   view.resize();
   soundtrack();
@@ -118,26 +176,68 @@ function renderControls(){
     return [{button,index,skill,status:button.querySelector('small')}];
   });
 }
-function renderStageChoice(){
-  const select=$('stageChoice');
-  select.replaceChildren();
-  const continuation=slots.main??slots.extra;
-  const next=continuation?.next??0;
-  for(let i=0;i<=next;i++){
-    const option=document.createElement('option');
-    option.value=String(i);
-    option.textContent=(i+1)+' / '+stages.length+'　'+stages[i].name;
-    select.append(option);
+function renderSaves(training){
+  const title=training?'特訓する記録を選ぼう':'続きから';
+  withRuby($('loadTitle'),title);
+  const list=$('saveList');
+  list.replaceChildren();
+  for(const [id,progress] of Object.entries(slots)){
+    if(!progress||training&&!clearedStages(progress).length)continue;
+    const card=document.createElement('article');
+    card.className='save-card';
+    const title=document.createElement('h3');
+    const stats=document.createElement('p');
+    const stage=document.createElement('p');
+    const index=progress.resume??progress.next;
+    withRuby(title,id==='main'?'冒険 1':'冒険 2');
+    withRuby(stats,'Lv. '+progress.level+'　経験値 '+progress.xp+' / '+xpFor(progress.level)+'　SP '+progress.points);
+    withRuby(stage,'第 '+(index+1)+' ステージ　'+stages[index].name);
+    card.append(title,stats,stage);
+    const actions=document.createElement('div');
+    actions.className='save-actions';
+    const resume=document.createElement('button');
+    resume.className='primary';resume.type='button';
+    withRuby(resume,training?'特訓へ':'この記録で続ける');
+    resume.onclick=()=>{
+      chooseSlot(id,progress);
+      startFromTitle(index,training);
+    };
+    actions.append(resume);
+    if(!training&&progress.next>0){
+      const replay=document.createElement('div');
+      replay.className='replay';
+      const choice=document.createElement('select');
+      choice.setAttribute('aria-label','再挑戦するステージ');
+      for(let i=0;i<=progress.next;i++){
+        const option=document.createElement('option');
+        option.value=i;
+        option.textContent=(i+1)+'　'+stages[i].name;
+        choice.append(option);
+      }
+      choice.value=index;
+      const go=document.createElement('button');
+      go.type='button';
+      withRuby(go,'ステージを選んで遊ぶ');
+      go.onclick=()=>{
+        chooseSlot(id,progress);
+        startFromTitle(Number(choice.value));
+      };
+      replay.append(choice,go);
+      actions.append(replay);
+    }
+    card.append(actions);
+    list.append(card);
   }
-  select.value=String(next);
-  $('stagePicker').hidden=next===0;
+  show('load');
+  $('loadBack').focus({preventScroll:true});
 }
 function refreshTitle(){
   const continuation=slots.main??slots.extra;
   withRuby($('start'),continuation?'続きから':'出発する');
   $('fresh').hidden=!continuation;
-  $('extraContinue').hidden=!(slots.main&&slots.extra);
-  renderStageChoice();
+  $('titleTraining').hidden=!continuation;
+  const canTrain=Object.values(slots).some(progress=>clearedStages(progress).length);
+  $('titleTraining').title=canTrain?'':'ステージ1をクリアすると特訓できるよ。';
 }
 function chooseSlot(selected,progress){
   slot=selected;
@@ -148,13 +248,17 @@ function autoStart(){
   pendingRotation=false;
   if(!slots.main&&!slots.extra)start(0);
 }
-function start(index){
+function start(index,training=false){
   if(!ready||blocked) return;
   pendingRotation=false;
   pendingRetry=null;
   resultMotion=null;
   manual=false;
-  run=new Run(index,player,{
+  if(training&&!clearedStages(player).length)return;
+  if(!training){player.resume=index;save();}
+  assessKey='';lastAssessment=null;clearTimeout(assessTimer);
+  const Mode=training?TrainingRun:Run;
+  run=new Mode(index,player,{
     save,sound:(cue,priority)=>sound.cue(cue,priority),refresh:updateHud,level(level,skill){
       label(skill?'必殺技「'+skill.name+'」を覚えた！':'レベル '+level+' にアップ！');
       renderControls();
@@ -164,27 +268,41 @@ function start(index){
   const entranceKey=slot+':'+index;
   if(!seenEntrances.has(entranceKey))seenEntrances.set(entranceKey,new Set());
   run.shortEntrances=seenEntrances.get(entranceKey);
-  withRuby($('stage'),(index+1)+' / '+stages.length+'　'+run.stage.name);
+  withRuby($('stage'),training?'特訓　'+run.stage.name:(index+1)+' / '+stages.length+'　'+run.stage.name);
   renderControls();
   show('play');
-  label(run.stage.hint??(index===0?'敵の足元が光ったら「まもる」！':run.stage.name));
+  label(training?'敵を倒して強くなろう。いつでも特訓を終えられるよ。':run.stage.hint??run.stage.name);
+  if(training){drawAssessment();requestAssessment(true);}
   updateHud();
 }
 function finish(win){
+  if(run.training){finishTraining(win);return;}
   const percent=Math.floor(run.progressPercent());
   const previous=player.best[run.index]??0;
   player.best[run.index]=Math.max(previous,win?100:percent);
   const next=run.index+1;
   if(!win)sound.cue('game-over',true);
-  if(win&&next<stages.length) player.next=Math.max(player.next,next);
+  player.lastLoss??=[];
+  if(win){
+    if(next<stages.length)player.next=Math.max(player.next,next);
+    player.resume=Math.min(next,stages.length-1);
+    player.lastLoss[run.index]=null;
+  }else{
+    player.lastLoss[run.index]=run.midWon?'big':'mid';
+  }
   save();
   resultMotion=null;
   $('result').dataset.loss=String(!win);
   $('result').classList.remove('exiting');
   withRuby($('resultTitle'),win?'ステージクリア！':'ゲームオーバー');
+  withRuby($('resultHint'),'そのまま再挑戦できるよ！');
   $('resultHint').hidden=win;
   $('resultDino').hidden=win;
   $('upgrade').hidden=win;
+  $('resultReadiness').hidden=true;
+  $('resultTraining').hidden=win||!clearedStages(player).length;
+  $('resultTraining').disabled=false;
+  $('resultTraining').onclick=()=>continueWhenReady(run.index,true);
   withRuby($('resultBody'),'経験値 ＋'+run.earned+'　・　到達 '+percent+'％　・　受けたダメージ '+run.received+(!win&&percent>previous?'（新記録）':''));
   const unlocked=skills.filter(s=>s.level>run.startLevel&&s.level<=player.level);
   const growth=unlocked.length?'習得　'+unlocked.map(s=>s.name).join('・'):run.startLevel<player.level?'レベル '+player.level+' に成長！':'';
@@ -206,12 +324,42 @@ function finish(win){
   show('result');
   orientation();
 }
-function continueWhenReady(index){
+function finishTraining(stopped){
+  save();
+  resultMotion=null;
+  $('result').dataset.loss=String(!stopped);
+  $('result').classList.remove('exiting');
+  withRuby($('resultTitle'),stopped?'特訓終了！':'特訓で力つきた');
+  withRuby($('resultHint'),'体力を全回復して、次の戦いへ！');
+  $('resultHint').hidden=false;
+  $('resultDino').hidden=stopped;
+  if(!stopped){view.resultPose($('resultDino'));sound.cue('game-over',true);}
+  $('upgrade').hidden=false;
+  $('resultTraining').hidden=true;
+  $('resultReadiness').hidden=false;
+  withRuby($('resultBody'),'経験値 ＋'+run.earned+'　・　撃破 '+run.kills+'　・　Lv. '+run.startLevel+' → '+player.level);
+  withRuby($('resultUnlock'),'SP ＋'+run.pointsEarned);
+  $('upgradeStatus').textContent='';
+  renderUpgrades();
+  const retry=$('resultAction'),quit=$('resultHome');
+  withRuby(retry,'ステージ '+(run.index+1)+' に挑戦');
+  withRuby(quit,'タイトルへ');
+  retry.disabled=false;quit.disabled=false;
+  quit.classList.remove('end-run');
+  retry.onclick=()=>continueWhenReady(run.index);
+  quit.onclick=home;
+  $('result').querySelector('.panel').scrollTop=0;
+  drawAssessment();
+  requestAssessment(true);
+  show('result');
+  orientation();
+}
+function continueWhenReady(index,training=false){
   if(blocked){
-    pendingRetry=index;
+    pendingRetry={index,training};
     orientation();
   }else{
-    start(index);
+    start(index,training);
   }
 }
 function renderUpgrades(){
@@ -243,6 +391,7 @@ function renderUpgrades(){
       sound.cue('sp-upgrade');
       $('upgradeStatus').textContent=skill.name+' がレベル '+skillRank(player,index)+' に上がった！';
       renderUpgrades();
+      requestAssessment(true);
       const upgraded=$('upgradeList').children[index]?.querySelector('button');
       (upgraded&&!upgraded.disabled?upgraded:$('resultAction')).focus({preventScroll:true});
     });
@@ -255,6 +404,7 @@ function animateResult(kind){
   resultMotion={kind,startedAt:performance.now()};
   if(kind==='retry')sound.cue('retry-rise');
   $('resultAction').disabled=true;
+  $('resultTraining').disabled=true;
   $('resultHome').disabled=true;
   renderUpgrades();
   if(kind==='exit') $('result').classList.add('exiting');
@@ -264,6 +414,9 @@ function cast(index){
 }
 function updateHud(){
   if(!run||page!=='play') return;
+  if(run.training)requestAssessment();
+  $('midMark').hidden=run.training;
+  $('bigMark').hidden=run.training;
   const guard=$('guard');
   const guardCaption=run.guardTime>0?'ガード中':run.guardCooldown>0?Math.ceil(run.guardCooldown)+'秒':'使える';
   if($('guardStatus').dataset.caption!==guardCaption){
@@ -327,6 +480,7 @@ function updateHud(){
 function home(){
   run=null;manual=false;resultMotion=null;pendingRetry=null;show('intro');
   $('result').classList.remove('exiting');
+  withRuby($('resultHint'),'そのまま再挑戦できるよ！');
   refreshTitle();
   orientation();
 }
@@ -358,20 +512,33 @@ function frame(now){
     }
   }
   if(ready){
-    view.render(run,run?.time??ambience,page==='intro');
+    view.render(run,run?.time??ambience,page==='intro'||page==='load');
   }
   requestAnimationFrame(frame);
 }
-function startFromTitle(index){
+function startFromTitle(index,training=false){
   sound.activate();
   if(matchMedia('(pointer: coarse)').matches&&!fullscreenTarget())toggleFullscreen(true);
-  start(index);
+  start(index,training);
 }
 $('start').addEventListener('click',()=>{
   if(!ready||blocked)return;
-  if(slots.main)chooseSlot('main',slots.main);
-  else if(slots.extra)chooseSlot('extra',slots.extra);
-  startFromTitle(Number($('stageChoice').value)||0);
+  if(slots.main||slots.extra)renderSaves(false);
+  else startFromTitle(0);
+});
+$('loadBack').addEventListener('click',home);
+$('titleTraining').addEventListener('click',()=>{
+  if(!ready||blocked)return;
+  if(!Object.values(slots).some(progress=>clearedStages(progress).length)){
+    screenMessage('ステージ1をクリアすると特訓できるよ。');
+    return;
+  }
+  renderSaves(true);
+});
+$('endTraining').addEventListener('click',()=>{if(page==='play'&&!blocked)run.stop();});
+$('trainingReadiness').addEventListener('click',()=>{
+  $('trainingDetail').hidden=!$('trainingDetail').hidden;
+  $('trainingReadiness').setAttribute('aria-expanded',String(!$('trainingDetail').hidden));
 });
 $('fresh').addEventListener('click',()=>{
   if(!ready||blocked)return;
@@ -394,11 +561,6 @@ function restart(){
 $('restartConfirm').addEventListener('close',event=>{
   if(event.currentTarget.returnValue==='restart')restart();
 });
-$('extraContinue').addEventListener('click',()=>{
-  if(!ready||blocked||!slots.extra)return;
-  chooseSlot('extra',slots.extra);
-  startFromTitle(player.next);
-});
 $('guard').addEventListener('click',()=>{if(page==='play'&&!blocked&&!document.hidden)run.guard();});
 $('pause').addEventListener('click',()=>{manual=true;show('paused');});
 $('resume').addEventListener('click',()=>{manual=false;show('play');});
@@ -420,6 +582,7 @@ $('soundToggle').addEventListener('click',()=>{sound.mute(!sound.muted);$('sound
 document.addEventListener('keydown',e=>{
   if(e.repeat) return;
   if(e.code==='Escape'&&page==='gallery'){if(guide.detail.hidden)$('closeGallery').click();else guide.showList();return;}
+  if(e.code==='Escape'&&page==='load'){home();return;}
   if(blocked) return;
   if(e.code==='Space'&&page==='play'&&document.activeElement?.tagName!=='BUTTON'){e.preventDefault();cast(0);}
   if(e.code==='KeyG')$('guard').click();
@@ -430,9 +593,14 @@ document.addEventListener('keydown',e=>{
 for(const name of ['resize','orientationchange']) window.addEventListener(name,orientation,{passive:true});
 screen.orientation?.addEventListener('change',orientation);
 window.visualViewport?.addEventListener('resize',orientation,{passive:true});
-document.addEventListener('visibilitychange',()=>{last=performance.now();orientation();});
+document.addEventListener('visibilitychange',()=>{
+  last=performance.now();
+  if(document.hidden&&run)save();
+  orientation();
+});
+window.addEventListener('pagehide',()=>{if(run)save();});
 
-for(const selector of ['.intro h1','.lede','#introHelp','#encyclopedia','#portraitGuide','#start','#fresh','#extraContinue','#restartTitle','#restartMessage','#restartOK','#resultHint','.upgrade h3','#resume','#closeGallery','#guideTitle','#guideBack','#rotation h2']){
+for(const selector of ['.intro h1','.lede','#introHelp','#encyclopedia','#portraitGuide','#start','#fresh','#titleTraining','#resultTraining','#endTraining','#loadBack','#restartTitle','#restartMessage','#restartOK','#resultHint','.upgrade h3','#resume','#closeGallery','#guideTitle','#guideBack','#rotation h2']){
   const element=document.querySelector(selector);
   withRuby(element,element.textContent);
 }

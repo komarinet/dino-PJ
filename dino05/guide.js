@@ -1,4 +1,4 @@
-import {creatures} from './data.js?v=7';
+import {creatures} from './data.js?v=10';
 
 const facts={
   rex:'大きな頭とがっしりしたあごを持つ肉食恐竜。前あしには２本の指があり、太い尾で体のバランスを取っていたよ。',

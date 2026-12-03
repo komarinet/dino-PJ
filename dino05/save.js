@@ -1,8 +1,8 @@
-import {stages} from './data.js?v=7';
-import {setupUpgrades} from './upgrade.js?v=7';
+import {stages} from './data.js?v=10';
+import {setupUpgrades} from './upgrade.js?v=10';
 
 const keys={main:'tyranno-valley-progress-v1',extra:'tyranno-valley-progress-extra'};
-export const newProgress=()=>setupUpgrades({level:1,xp:0,next:0,best:[],campaign:6});
+export const newProgress=()=>setupUpgrades({level:1,xp:0,next:0,resume:0,best:[],lastLoss:[],campaign:6});
 
 export function loadSlot(slot,storage){
   try{
@@ -13,12 +13,16 @@ export function loadSlot(slot,storage){
     const limit=old.campaign===6?stages.length-1:5;
     let next=Math.max(0,Math.min(limit,Number.isInteger(old.next)?old.next:0));
     while(next<stages.length-1&&best[next]===100)next++;
-    return setupUpgrades({level:old.level,xp:old.xp,points:old.points,skillRanks:old.skillRanks,next,best,campaign:6});
+    return setupUpgrades({level:old.level,xp:old.xp,points:old.points,skillRanks:old.skillRanks,next,best,campaign:6,
+      resume:Math.min(next,Math.max(0,Number.isInteger(old.resume)?old.resume:next)),
+      lastLoss:Array.from({length:stages.length},(_,i)=>old.lastLoss?.[i]==='mid'?'mid':old.lastLoss?.[i]==='big'?'big':null),
+      updatedAt:Number.isFinite(old.updatedAt)?old.updatedAt:0});
   }catch{
     return null;
   }
 }
 
 export function saveSlot(slot,progress,storage){
+  progress.updatedAt=Date.now();
   try{storage.setItem(keys[slot],JSON.stringify(progress));}catch{}
 }

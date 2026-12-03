@@ -34,7 +34,9 @@ export class Entrance {
     this.nextBeat=0;
     this.banner=null;
     const short=run.shortEntrances?.has(role);
-    if(role==='mid'){
+    if(encounter.training){
+      this.plan={scene:'training',entry:[.28,1.06],beats:[[.17,'footstep-rock',.18]]};
+    }else if(role==='mid'){
       const [cue,scene,shake]=middle[run.index];
       this.plan={scene,entry:[.82,1.72],beats:[[.12,cue,shake]]};
       if(scene==='ash'||scene==='dust')this.plan.beats.push([.53,'footstep-rock',0,'smoke',3.75]);
@@ -94,9 +96,11 @@ export class Entrance {
       enemy.air=0;
       if(['arch','ledge'].includes(this.scene))enemy.air=p<1?Math.sin(p*Math.PI)*.83:0;
       if(this.scene==='giga')enemy.hidden=t<this.entryEnd;
-      if(this.scene==='mosa'){
-        enemy.hidden=t<this.entryEnd;
+      if(e.type==='mosa'){
+        enemy.hidden=p===0;
         enemy.submerged=enemy.hidden;
+        enemy.rise=p;
+        enemy.x=enemy.entryX+(1-p)*.8;
       }
       if(this.scene==='spino'){
         const step=progress(t,1.68,this.entryEnd);

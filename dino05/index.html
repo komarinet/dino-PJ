@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#132320">
 <meta name="description" content="倒れるたびに成長する、ティラノの横スクロールアクション。">
 <title>ティラノの谷</title>
-<link rel="stylesheet" href="style.css?v=7">
-<script type="module" src="game.js?v=9"></script>
+<link rel="stylesheet" href="style.css?v=10">
+<script type="module" src="game.js?v=10"></script>
 </head>
 <body>
 <main id="game">
@@ -23,11 +23,14 @@
       <div class="meter travel"><i id="progress"></i><b id="midMark" title="中ボス"></b><b id="bigMark" title="大ボス"></b></div>
     </div>
     <div class="hud-actions">
+      <button class="small" id="endTraining" type="button" hidden>特訓を終える</button>
       <button class="small fullscreen-toggle" type="button" data-fullscreen aria-label="全画面">⛶</button>
       <button class="small" id="pause" aria-label="一時停止">Ⅱ</button>
     </div>
   </header>
   <div id="bossEntrance" role="status" hidden><span id="bossRole"></span><strong id="bossTitle"></strong></div>
+  <button id="trainingReadiness" class="training-readiness" type="button" aria-expanded="false" aria-controls="trainingDetail" hidden></button>
+  <div id="trainingDetail" class="training-readiness detail" hidden></div>
   <div id="notice" role="status" hidden></div>
   <div id="boss" hidden><strong id="bossName"></strong><div class="meter hp"><i id="bossHp"></i></div></div>
   <div id="controls" hidden><button id="guard" class="skill guard" type="button"><span aria-hidden="true">◈</span><span><strong>まもる</strong><small id="guardStatus"></small></span></button><div id="skills"></div></div>
@@ -36,11 +39,16 @@
       <h1>ティラノの谷</h1>
       <p class="lede">倒れても経験値は残る。強くなって谷の奥へ。</p>
       <div class="actions"><button class="primary" id="start" disabled>読み込み中</button><button id="fresh" type="button" hidden>最初から</button><button id="encyclopedia">恐竜図鑑</button><button type="button" data-fullscreen>全画面</button></div>
-      <button id="extraContinue" class="extra-continue" type="button" hidden>新しい冒険の続き</button>
-      <label id="stagePicker" class="stage-picker" hidden><span>ステージ</span><select id="stageChoice" aria-label="ステージ"></select></label>
+      <button id="titleTraining" class="extra-continue" type="button" hidden>特訓ステージ</button>
       <p class="help" id="introHelp">かみつきは自動。敵の攻撃に合わせて「まもる」。</p>
     </div>
-    <span class="version">Ver. 9</span>
+    <span class="version">Ver. 10</span>
+  </section>
+  <section class="overlay modal" id="load" hidden>
+    <div class="panel load-panel">
+      <div class="guide-head"><h2 id="loadTitle">続きから</h2><button id="loadBack" type="button">タイトルへ</button></div>
+      <div id="saveList"></div>
+    </div>
   </section>
   <dialog class="panel restart-confirm" id="restartConfirm" aria-labelledby="restartTitle">
     <h2 id="restartTitle">もう一度、最初から？</h2>
@@ -57,7 +65,8 @@
           <canvas id="resultDino" width="440" height="220" aria-label="ティラノのようす" hidden></canvas>
           <h2 id="resultTitle"></h2>
           <p id="resultHint" hidden>そのまま再挑戦できるよ！</p>
-          <p id="resultBody"></p><div id="resultUnlock"></div>
+          <p id="resultBody"></p>
+          <p id="resultReadiness" class="result-readiness" hidden></p><div id="resultUnlock"></div>
         </div>
         <div class="upgrade" id="upgrade" hidden>
           <div class="upgrade-head"><h3>必殺技の強化</h3><span id="points" aria-live="polite"></span></div>
@@ -65,7 +74,7 @@
           <p id="upgradeStatus" class="sr-only" role="status"></p>
         </div>
       </div>
-      <div class="actions result-actions"><button class="primary" id="resultAction"></button><button id="resultHome">タイトルへ</button></div>
+      <div class="actions result-actions"><button class="primary" id="resultAction"></button><button id="resultTraining" type="button" hidden>特訓ステージ</button><button id="resultHome">タイトルへ</button></div>
     </div>
   </section>
   <section class="overlay modal" id="paused" hidden>

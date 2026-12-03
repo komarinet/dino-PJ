@@ -41,7 +41,7 @@ export function sceneryBlend(index,x){
 
 export function surfaceFrame(view,run,screenX){
   const {ctx:c,unit:u,ground:g,w,h}=view;
-  const {index}=run;
+  const index=run.terrainIndex;
   const anchor=groundHeight(index,run.hero.x);
   const xAt=p=>run.camera+(p-screenX(run.camera))/u;
   const height=x=>g-(groundHeight(index,x)-anchor)*u;

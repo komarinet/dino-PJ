@@ -1,12 +1,13 @@
-import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=9';
-import {Encounter,bossGap,specialMove} from './encounters.js?v=9';
-import {terrainAt} from './terrain.js?v=9';
-import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=7';
+import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=10';
+import {Encounter,bossGap,specialMove} from './encounters.js?v=10';
+import {terrainAt} from './terrain.js?v=10';
+import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=10';
 
 export class Run {
   constructor(index, progress, events) {
     this.index=index;
     this.stage=stages[index];
+    this.terrainIndex=index;
     this.progress=progress;
     this.events=events;
     this.startLevel=progress.level;
@@ -43,8 +44,9 @@ export class Run {
     this.enemies.push(enemy);
     return enemy;
   }
+  get waypoint(){return this.stage.encounters[this.completedMid?1:0].at;}
   spawn() {
-    const waypoint=this.stage.encounters[this.completedMid?1:0].at;
+    const waypoint=this.waypoint;
     while(this.waves.length&&this.waves[0][0]<this.hero.x+7&&this.waves[0][0]<waypoint){
       const [x,type,count=1]=this.waves.shift();
       for(let i=0;i<count;i++)this.addEnemy(type,x+i*.68,-1,.13+i*.14);
@@ -116,10 +118,17 @@ export class Run {
     const armor=(enemy.type==='armor'||enemy.type==='kentro'&&enemy.wind>0) && !fromSkill ? .57 : 1;
     const hit=Math.max(1,Math.round(amount*armor));
     if(armor<1)this.sound('armor-deflect');
-    enemy.hp=Math.max(0,enemy.hp-hit);
+    const arena=enemy.arena;
+    if(arena?.type==='mosa'&&arena.phase!=='fight')return false;
+    const surfaceMosa=arena?.type==='mosa'&&!arena.underwater;
+    enemy.hp=Math.max(surfaceMosa?Math.ceil(enemy.maxHp/2):0,enemy.hp-hit);
     enemy.hurt=.29;
     this.hits.push({x:enemy.x,label:hit,time:.72});
     this.coverFlash((enemy.x*3+this.hero.x)*.25,.48);
+    if(surfaceMosa&&enemy.hp===Math.ceil(enemy.maxHp/2)){
+      arena.beginDive(enemy);
+      return true;
+    }
     if(enemy.hp===0){
       enemy.dead=0;
       if(!enemy.decoy)this.gain(enemy.arena?(enemy.arena.pack?creatures[enemy.type].xp:Math.round(75+this.index*31)):creatures[enemy.type].xp);
@@ -146,15 +155,15 @@ export class Run {
     return true;
   }
   coverFlash(x,y){
-    const terrain=terrainAt(this.index,x);
+    const terrain=terrainAt(this.terrainIndex,x);
     if(terrain==='forest'||terrain==='fog'||terrain==='grass')this.emit('hit-flash',x,y,1,.19);
   }
   footsteps(actor,dt){
-    if(!actor.moving||actor.hidden||actor.submerged||actor.air>.12)return;
+    if(this.waterDepth>.2||!actor.moving||actor.hidden||actor.submerged||actor.air>.12)return;
     actor.foot=(actor.foot??0)-dt;
     if(actor.foot>0)return;
     actor.foot=actor===this.hero?.30:.43;
-    const terrain=terrainAt(this.index,actor.x);
+    const terrain=terrainAt(this.terrainIndex,actor.x);
     if(terrain==='shallows'){
       this.emit('water',actor.x,-.02,actor===this.hero?.57:Math.min(1.10,creatures[actor.type].size*.36),.43);
       this.sound('footstep-shallow');
@@ -226,6 +235,7 @@ export class Run {
       this.strikeSkill(hero.pending);
       delete hero.pending;
     }
+    if(this.encounter?.phase==='dive'){this.advanceEffects(dt);return;}
     const alive=this.enemies.filter(e=>e.hp>0&&!e.submerged&&!e.arrival);
     const target=alive.reduce((nearest,e)=>Math.abs(e.x-hero.x)<Math.abs((nearest?.x??Infinity)-hero.x)?e:nearest,null);
     const reach=target?.arena?Math.max(1.69,bossGap(target)+.43):target?.support?1.30:1.15;
@@ -242,13 +252,13 @@ export class Run {
         const clearingFamiliarGround=hero.x<this.retryDistance&&!this.encounter;
         hero.moving=true;
         this.moveHero(hero.face*dt*this.stage.speed*(clearingFamiliarGround?1.28:1));
-        if(!this.encounter)hero.x=Math.min(this.stage.encounters[this.completedMid?1:0].at,hero.x);
+        if(!this.encounter)hero.x=Math.min(this.waypoint,hero.x);
       }
     }
     this.footsteps(hero,dt);
     for(const enemy of [...this.enemies]){
       if(enemy.dead!==undefined){enemy.dead+=dt;continue;}
-      if(hero.hp<=0) break;
+      if(hero.hp<=0||this.encounter&&this.encounter.phase!=='fight') break;
       if(enemy.arrival)continue;
       this.updateEnemy(enemy,dt);
       if((enemy.arena||enemy.support)&&enemy.hp>0)this.keepArenaSpacing(enemy);
@@ -324,7 +334,8 @@ export class Run {
       fossil.age+=dt;
       if(fossil.release)fossil.drop=(fossil.drop??0)+dt;
       if(prior<.88&&(fossil.drop??0)>=.88&&fossil.release){
-        if(fossil.water){this.emit('water',fossil.x-.7,0,2.9,.88);this.sound('mosa-bite-splash');}
+        if(fossil.underwater)this.sound('fossil-break');
+        else if(fossil.water){this.emit('water',fossil.x-.7,0,2.9,.88);this.sound('mosa-bite-splash');}
         else this.sound('fossil-fall');
       }
     }
@@ -352,9 +363,20 @@ export class Run {
     }
     const gap=enemy.arena||enemy.support?bossGap(enemy):0;
     const baseReach=type.ranged?(enemy.arena?1.92:3.05):type.reach+(enemy.boss?.59:type.rush?.54:.20);
-    const attackReach=Math.max(gap+.19,baseReach);
+    const attackReach=Math.max(gap+(enemy.type==='compy'?.70:.19),baseReach);
     const arena=enemy.arena;
-    const raptorPack=arena?.type==='raptor';
+    const raptorPack=arena?.type==='raptor'&&arena.pack;
+    const swarm=arena?.type==='compy'&&!arena.decoy&&arena.pack;
+    if(swarm&&!enemy.wind&&!enemy.swing){
+      const stop=bossGap(enemy)+.09+(enemy.lineSlot??0)*.25;
+      if(Math.abs(distance-stop)>.065){
+        enemy.x+=enemy.formation*Math.sign(stop-distance)*Math.min(Math.abs(distance-stop),dt*2.30);
+        enemy.moving=true;
+        enemy.face=-enemy.formation;
+        return;
+      }
+      if(enemy.lineSlot>=3)return;
+    }
     const stand=raptorPack?gap+.26+(enemy.lineSlot??0)*.55:gap+.23+(enemy.packingOffset??0);
     if(raptorPack&&!enemy.wind&&!enemy.swing&&Math.abs(distance-stand)>.09){
       enemy.x+=enemy.formation*Math.sign(stand-distance)*Math.min(Math.abs(distance-stand),dt*(distance>stand?2.15:1.78));

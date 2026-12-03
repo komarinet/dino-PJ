@@ -6,9 +6,15 @@ const special={1:'13-raptor-pack',4:'14-spinosaurus',5:'15-compy-swarm',7:'16-mo
 const variants={'footstep-soil':4,'footstep-rock':4,'footstep-shallow':4,'bite-action':2,'bite-hit':3,'bite-hit-boss':2,'player-hurt-light':2,'player-hurt-heavy':2,'guard-success':2,'raptor-approach-left':2,'raptor-approach-right':2,'compy-swarm':3,'charge':2,'landing':2,'enemy-pounce':2,'splash':3};
 
 export function trackFor(run,page){
-  if(page==='intro'||page==='gallery')return '18-title';
+  if(page==='intro'||page==='gallery'||page==='load')return '18-title';
   if(!run||page!=='play')return null;
   const fight=run.encounter;
+  if(run.training){
+    if(!fight)return '06-valley-of-footsteps';
+    if(['settle','roar','walk','resurface'].includes(fight.phase))return null;
+    return fight.role==='mid'?'11-miniboss-common':special[fight.sourceStage]??'12-boss-common';
+  }
+  if(fight?.type==='mosa'&&fight.phase==='dive')return '16-mosasaurus';
   if(!fight)return tracks[run.index];
   if(fight.phase==='intro'){
     if(!fight.decoy&&['mosa','compy'].includes(fight.type)){
