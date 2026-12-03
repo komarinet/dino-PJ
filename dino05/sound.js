@@ -37,7 +37,7 @@ export class Sound {
     }
     if(this.musicUrl!==key){
       this.musicUrl=key;
-      this.music.src='audio/bgm/'+key+'.ogg';
+      this.music.src='audio/bgm/'+key+'.ogg?v=7.1';
     }
     if(this.music.paused&&!this.pendingMusic){
       this.pendingMusic=true;
