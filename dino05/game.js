@@ -4,7 +4,7 @@ import {View} from './view.js?v=7';
 import {canPlay} from './layout.js';
 import {MAX_SKILL_RANK,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=7';
 import {withRuby} from './ruby.js';
-import {Sound,trackFor} from './sound.js?v=7';
+import {Sound,trackFor} from './sound.js?v=7.1';
 import {loadSlot,newProgress,saveSlot} from './save.js?v=7';
 import {Guide} from './guide.js?v=7';
 
