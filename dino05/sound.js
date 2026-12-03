@@ -10,9 +10,15 @@ export function trackFor(run,page){
   if(!run||page!=='play')return null;
   const fight=run.encounter;
   if(!fight)return tracks[run.index];
-  if(fight.phase==='intro')return fight.type==='mosa'&&fight.entrance.realBanner?special[run.index]:tracks[run.index];
+  if(fight.phase==='intro'){
+    if(!fight.decoy&&['mosa','compy'].includes(fight.type)){
+      if(fight.entrance.realBanner)return special[run.index];
+      if(fight.type==='compy')return null;
+    }
+    return tracks[run.index];
+  }
   if(fight.phase!=='fight')return null;
-  return fight.role==='mid'?'11-miniboss-common':special[run.index]??'12-boss-common';
+  return fight.role==='mid'?'11-miniboss-common':fight.decoy?'12-boss-common':special[run.index]??'12-boss-common';
 }
 export class Sound {
   constructor(){

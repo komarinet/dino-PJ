@@ -1,4 +1,4 @@
-import {Entrance} from './entrance.js?v=7';
+import {Entrance} from './entrance.js?v=8';
 import {creatures,biteFor} from './data.js?v=7';
 export const bossNames={raptor:'ヴェロキラプトルの群れ',compy:'コンプソグナトゥスの大群',giga:'巨大ギガノトサウルス'};
 export const boneOrder=['small','carno','pachy','raptor','stego','allo','trike','dilo','bary','spino','para','compy','kentro','theri','iguano','mosa','ovi','cerato','armor','giga'];
@@ -8,6 +8,8 @@ export class Encounter {
   constructor(run,config){
     Object.assign(this,config);
     this.name=this.role==='big'?(bossNames[this.type]??creatures[this.type].name):creatures[this.type].name;
+    this.decoy=this.role==='big'&&this.type==='compy';
+    if(this.decoy)this.name=creatures.compy.name;
     this.run=run;
     this.elapsed=0;this.battle=0;this.phase='intro';this.wave=0;
     this.units=[];
@@ -20,7 +22,11 @@ export class Encounter {
     this.breakAge=0;
     run.guardTime=0;run.hero.moving=false;run.hero.skill=0;run.hero.attack=0;run.hero.air=0;run.hero.hurt=0;run.hero.stagger=0;
     delete run.hero.pending;
-    this.sendWave();
+    if(this.decoy){
+      const x=this.origin+2.15;
+      const hp=biteFor(run.progress.level)*2;
+      this.units.push(run.addEnemy(this.type,x,-1,1.4,false,{hp,arena:this,formation:1,entryX:x,hidden:true,decoy:true}));
+    }else this.sendWave();
     this.entrance=new Entrance(this);
   }
   sendWave(){
@@ -72,11 +78,18 @@ export class Encounter {
           r.shake=.48;r.sound('club-impact');r.sound('fossil-break');
           this.elapsed=0;this.phase='debris';h.moving=false;
         }
-      }else if(this.elapsed>=1.15){this.elapsed=0;this.phase='walk';}
+      }else if(this.role==='mid'){
+        if(this.elapsed>=1.15){this.elapsed=0;this.phase='walk';}
+      }else if(this.bonesLanded())this.startVictoryRoar();
       return true;
     }
     if(this.phase==='debris'){
-      if(this.elapsed>=.85){this.phase='walk';this.elapsed=0;}
+      if(this.bonesLanded())this.startVictoryRoar();
+      return true;
+    }
+    if(this.phase==='roar'){
+      h.victoryRoar=Math.max(0,.84-this.elapsed);
+      if(this.elapsed>=.98){this.phase='walk';this.elapsed=0;}
       return true;
     }
     if(this.phase==='walk'){
@@ -88,6 +101,9 @@ export class Encounter {
         r.encounter=null;
         h.air=0;
         r.events.refresh?.();
+      }else if(this.decoy&&h.x>=r.exitAt-Math.min(2.6,(r.viewExit??9)*.31)){
+        h.moving=false;h.air=0;
+        this.revealSwarm();
       }else if(this.role==='big'&&h.x>=r.exitAt){
         r.gain(82+r.index*17);
         h.hp=h.maxHp;h.air=0;
@@ -98,10 +114,33 @@ export class Encounter {
     }
     return true;
   }
+  bonesLanded(){
+    return this.run.fossils
+      .filter(bone=>bone.arena===this)
+      .every(bone=>bone.release&&(bone.drop??0)>=(bone.water?1.77:1.16));
+  }
+  startVictoryRoar(){
+    const r=this.run,h=r.hero;
+    this.phase='roar';this.elapsed=0;
+    h.face=1;h.air=0;h.moving=false;h.victoryRoar=.84;
+    r.emit('roar',h.x+1,.68,1.92,.80);
+    r.sound('skill-roar-start',true);
+  }
+  revealSwarm(){
+    this.retreatFrom=this.run.hero.x;
+    this.decoy=false;
+    this.name=bossNames.compy;
+    this.phase='intro';this.elapsed=0;this.battle=0;
+    this.units=[];
+    this.sendWave();
+    this.entrance=new Entrance(this);
+    this.run.events.refresh?.();
+  }
   defeated(enemy){
     const r=this.run;
     r.fossils.push({x:enemy.x,type:enemy.type,face:enemy.face,age:0,size:creatures[enemy.type].size*(enemy.type==='giga'?1.85:1),water:enemy.type==='mosa',release:enemy.type!=='giga',arena:this});
     if(this.units.some(e=>e.hp>0))return;
+    if(enemy.decoy){this.finish();return;}
     if(this.pack&&this.wave<this.pack.length){
       this.nextWaveAt=this.battle+(this.type==='compy'?1.55:1.3);
       return;
@@ -116,10 +155,14 @@ export class Encounter {
     r.hero.moving=false;r.hero.air=0;r.hero.skill=0;r.hero.attack=0;
     delete r.hero.pending;
     if(this.role==='mid'){r.midWon=true;r.sound('miniboss-defeat');r.sound('progress-mark');}
-    else{r.bigWon=true;r.sound('boss-defeat',true);}
+    else{
+      if(!this.decoy)r.bigWon=true;
+      r.sound('boss-defeat',true);
+    }
     r.events.refresh?.();
   }
   get fraction(){
+    if(this.decoy)return this.units[0].hp/this.units[0].maxHp;
     const past=this.pack?.slice(this.wave).reduce((a,b)=>a+b,0)??0;
     const n=this.pack?.reduce((a,b)=>a+b,0)??1;
     return Math.min(1,(this.units.reduce((a,e)=>a+e.hp,0)+past*Math.ceil(this.totalHp/n))/this.totalHp);

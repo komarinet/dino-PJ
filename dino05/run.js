@@ -1,5 +1,5 @@
 import {creatures,skills,stages,xpFor,healthFor,biteFor} from './data.js?v=7';
-import {Encounter,specialMove} from './encounters.js?v=7';
+import {Encounter,specialMove} from './encounters.js?v=8';
 import {POINTS_PER_LEVEL,skillPower} from './upgrade.js?v=7';
 
 export class Run {
@@ -119,7 +119,7 @@ export class Run {
     this.hits.push({x:enemy.x,label:hit,time:.72});
     if(enemy.hp===0){
       enemy.dead=0;
-      this.gain(enemy.arena?(enemy.arena.pack?creatures[enemy.type].xp:Math.round(75+this.index*31)):creatures[enemy.type].xp);
+      if(!enemy.decoy)this.gain(enemy.arena?(enemy.arena.pack?creatures[enemy.type].xp:Math.round(75+this.index*31)):creatures[enemy.type].xp);
       if(enemy.arena)enemy.arena.defeated(enemy);
       else{
         this.sound(creatures[enemy.type].size>2.3?'enemy-down-large':'enemy-down-small');
@@ -186,7 +186,7 @@ export class Run {
     if(this.encounter?.step(dt)){
       this.advanceEffects(dt);
       this.enemies=this.enemies.filter(e=>e.hp>0);
-      if(this.encounter?.phase==='intro')this.followFight(dt);
+      if(this.encounter?.phase==='intro'&&this.encounter.entrance.elapsed>0)this.followFight(dt);
       return;
     }
     const wasCooling=this.cooldowns;
@@ -266,8 +266,10 @@ export class Run {
     const live=e.units.filter(enemy=>enemy.hp>0);
     const targets=e.phase==='intro'?live.map(enemy=>enemy.entryX):
       live.map(enemy=>enemy.type==='mosa'&&enemy.submerged?e.origin+2.45:enemy.x);
-    const center=e.phase==='intro'&&e.entrance.scene==='mosa'?e.origin+1.65:
-      (Math.min(hero,...targets)+Math.max(hero,...targets))*.5;
+    const midpoint=(Math.min(hero,...targets)+Math.max(hero,...targets))*.5;
+    const introScene=e.phase==='intro'?e.entrance.scene:null;
+    if(introScene==='compy'&&e.entrance.elapsed<.46)return;
+    const center=introScene==='mosa'?e.origin+1.65:midpoint;
     const target=Math.max(0,center-(this.fightCenterOffset??1.55));
     const delta=target-this.camera;
     if(Math.abs(delta)>.045)this.camera+=(delta-Math.sign(delta)*.045)*(1-Math.exp(-dt*4.4));

@@ -1,5 +1,5 @@
 import {creatures} from './data.js?v=7';
-import {boneOrder} from './encounters.js?v=7';
+import {boneOrder} from './encounters.js?v=8';
 import {landscapeLight,drift,burst} from './visuals.js?v=7';
 const asset = file => new URL('assets/'+file, import.meta.url);
 const loadImage = url => new Promise((resolve,reject) => {
@@ -223,7 +223,15 @@ export class View {
           c.beginPath();c.rect(0,0,this.w,this.ground+this.unit*.09);c.clip();
           this.sprite(c,'mosa-head',frame%4,x-this.unit*.48,y+this.unit*.22,size*.68,false);
           c.restore();
-        }else this.sprite(c,art,frame,x,y,size,isHero?actor.face===-1:actor.face===1,actor.angle??0);
+        }else{
+          if(isHero&&run.guardTime>0){
+            c.save();
+            c.shadowColor='#81e2ff';
+            c.shadowBlur=Math.max(7,this.dpr*this.unit*.11);
+          }
+          this.sprite(c,art,frame,x,y,size,isHero?actor.face===-1:actor.face===1,actor.angle??(actor.lookUp?-.085:0));
+          if(isHero&&run.guardTime>0)c.restore();
+        }
         if(actor.hurt>0 && actor.hp>0 && (Math.floor(actor.hurt*35)%2===0)){
           c.globalAlpha=Math.min(.7,actor.hurt*2);
           this.sprite(c,'light',0,x,y-this.unit*.21,this.unit*.55);
@@ -282,23 +290,44 @@ export class View {
         c.globalAlpha=1;
       }
       if(scene==='raptor'&&introducing){
-        prop(12,-2.6,-.08,1.46,true);
+        const rustle=t>1.39&&t<1.82?Math.sin(t*58)*.10:0;
+        prop(12,-2.35,-.08,1.62,true,rustle);
         prop(12,4.4,0,2.1);
+      }
+      if(scene==='volcano'&&introducing){
+        const pulse=Math.max(0,1-Math.abs(t-.90)/.28,1-Math.abs(t-1.83)/.32);
+        if(pulse>0){
+          c.save();
+          c.globalAlpha=pulse*.77;
+          c.filter='brightness(.27) saturate(.48)';
+          const allo=creatures.allo;
+          this.sprite(c,allo.art,allo.row*4,x(t<1.3?5.44:4.2),g,u*allo.size*(t<1.3?.78:.94));
+          c.restore();
+        }
       }
       if(scene==='rocks'||scene==='bend'||scene==='arch'||scene==='ledge'){
         if(introducing)this.sprite(c,'terrain',scene==='arch'?3:1,x(scene==='rocks'?4.55:5.5),g,1.55*u);
       }
-      if(scene==='spino'&&introducing&&t>.32&&t<1.24){
-        prop(13,6.5-2.32*p(.32,1.24),-.10,.95+1.4*p(.32,1.24));
+      if(scene==='spino'&&introducing&&t>.42&&t<1.86){
+        prop(13,6.45-2.35*p(.42,1.86),-.10,1.10+1.16*p(.42,1.86));
       }
       if((scene==='mosa'||scene==='shallows'||scene==='spino')&&introducing){
         c.save();c.globalAlpha=.37;
         prop(9,3.75,-.02,scene==='mosa'?5.5:3.0);
         c.restore();
       }
-      if(scene==='giga'&&introducing&&t>=.06&&t<entrance.entryEnd){
-        prop(16,4.72,3.9*(1-p(.08,.59))**2,2.58);
-        if(t>.68)prop(17,3.96,.78+2.43*(1-p(.69,1.63)),4.03);
+      if(scene==='giga'&&introducing&&t<entrance.entryEnd){
+        const shadow=p(.13,1.17);
+        const shade=c.createRadialGradient(x(3.15),g,u*.19,x(3.15),g,u*(.3+shadow*3.9));
+        shade.addColorStop(0,'#101611c4');
+        shade.addColorStop(1,'#10161100');
+        c.save();
+        c.globalAlpha=shadow;
+        c.translate(0,g);c.scale(1,.29);c.translate(0,-g);
+        c.fillStyle=shade;c.fillRect(0,g-u*4.3,this.w,u*8.6);
+        c.restore();
+        if(t>.95)prop(16,4.72,4.0*(1-p(.95,1.25))**2,2.58);
+        if(t>1.92)prop(17,3.96,.78+2.43*(1-p(1.92,2.78)),4.03);
       }
       return;
     }
@@ -320,7 +349,20 @@ export class View {
         c.stroke();
       }
       c.restore();
-      if(crack&&scene==='woods')prop(27,offset-.48,.18,.99,false,.28+p(plan.crack,plan.breakAt)*.8);
+      if(crack&&scene==='woods'){
+        const branch=p(plan.crack,plan.crack+.42);
+        prop(27,offset-.48-branch*.5,(1-branch)*.86,1.14,false,.28+branch*.70);
+        if(t>=1.11){
+          const reveal=p(1.11,1.59);
+          const theri=creatures.theri;
+          c.save();
+          c.beginPath();
+          c.rect(x(offset-1.45),g-u*1.18,u*.98,u*.91);
+          c.clip();
+          this.sprite(c,theri.art,theri.row*4+3,x(offset+.96-reveal*.75),g,u*theri.size);
+          c.restore();
+        }
+      }
       if(brokenNow){
         const fall=p(plan.breakAt,plan.breakAt+.74);
         for(let i=0;i<4;i++){
@@ -331,15 +373,15 @@ export class View {
     }
     if(!introducing)return;
     if(scene==='mosa'){
-      const scale=p(1.54,1.98);
-      if(t>1.54&&t<2.77){
+      const scale=p(1.98,2.56);
+      if(t>1.98&&t<3.57){
         c.save();c.beginPath();c.rect(0,0,this.w,g+u*.10);c.clip();
-        if(t>=1.85&&t<2.66){
-          const dive=p(2.12,2.66);
-          prop(t<2.08?18:19,3.32+dive*.57,-dive*1.9,4.15);
+        if(t>=2.48&&t<3.47){
+          const dive=p(2.82,3.47);
+          prop(t<2.70?18:19,3.32+dive*.57,-dive*1.9,4.15);
         }
-        c.globalAlpha=t<1.85?scale*.31:Math.max(0,1-p(2.06,2.77))*.91;
-        prop(t<1.85?15:10,3.3,-.08,1.05+scale*3.32);
+        c.globalAlpha=t<2.48?scale*.37:Math.max(0,1-p(2.78,3.57))*.91;
+        prop(t<2.48?15:10,3.3,-.08,1.05+scale*3.32);
         c.restore();
       }
     }
@@ -400,6 +442,7 @@ export class View {
   }
   heroFrame(hero,time,guard) {
     if(hero.hp<=0) return 11;
+    if(hero.victoryRoar>0)return hero.victoryRoar>.75?4:9;
     if(hero.skill>0) return hero.skill>.53?4:9;
     if(guard>0)return 4;
     if(hero.hurt>.14) return 10;

@@ -1,10 +1,10 @@
 import {creatures,skills,stages,xpFor} from './data.js?v=7';
-import {Run} from './run.js?v=7';
-import {View} from './view.js?v=7';
+import {Run} from './run.js?v=8';
+import {View} from './view.js?v=8';
 import {canPlay} from './layout.js';
 import {MAX_SKILL_RANK,skillRank,skillPower,upgradeCost,upgradeSkill} from './upgrade.js?v=7';
 import {withRuby} from './ruby.js';
-import {Sound,trackFor} from './sound.js?v=7.1';
+import {Sound,trackFor} from './sound.js?v=8';
 import {loadSlot,newProgress,saveSlot} from './save.js?v=7';
 import {Guide} from './guide.js?v=7';
 
@@ -70,7 +70,7 @@ let last=performance.now(), ambience=0,hudAt=0;
 
 function soundtrack(){
   const encounter=run?.encounter;
-  const duck=encounter?.phase==='intro'&&!(encounter.type==='mosa'&&encounter.entrance.realBanner);
+  const duck=encounter?.phase==='intro'&&!(!encounter.decoy&&['mosa','compy'].includes(encounter.type)&&encounter.entrance.realBanner);
   sound.update(trackFor(run,page),blocked||manual||document.hidden,duck);
 }
 function show(next){
