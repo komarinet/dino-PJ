@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1715">
+<meta name="description" content="ティラノと谷をかけぬけよう。1の段から9の段まで、九九をといて恐竜にいどむ学習ゲーム。">
+<title>ティラノの谷｜九九バトル</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="top-inner">
+    <button id="home" class="brand" type="button"><span class="brand-icon" aria-hidden="true">◆</span> ティラノの<ruby>谷<rt>たに</rt></ruby></button>
+    <div class="top-actions">
+      <button id="fullscreen" class="small-btn" type="button" hidden><span aria-hidden="true">⛶</span> <ruby>全画面<rt>ぜんがめん</rt></ruby></button>
+      <button id="sound" class="small-btn" type="button"><span aria-hidden="true">♪</span> <span id="sound-label">おと ON</span></button>
+    </div>
+  </div>
+</header>
+<main>
+  <section id="title-screen" class="title-screen">
+    <div class="hero">
+      <div class="hero-content">
+        <p class="hero-brand">ティラノの<ruby>谷<rt>たに</rt></ruby></p>
+        <h1><ruby>九九<rt>くく</rt></ruby>バトル</h1>
+        <p><ruby>九九<rt>くく</rt></ruby>をといて、<ruby>恐竜<rt>きょうりゅう</rt></ruby>にいどもう！</p>
+        <button id="start" class="primary" type="button">スタート</button>
+        <a class="hub-link" href="../">ゲームひろばへ</a>
+      </div>
+    </div>
+  </section>
+  <section id="map" class="map-section" hidden aria-labelledby="map-title">
+    <div class="map-header">
+      <div>
+        <h2 id="map-title" tabindex="-1">ステージをえらぶ</h2>
+        <p>「じゅんばん」と「ランダム」をクリアすると、つぎの<ruby>段<rt>だん</rt></ruby>がひらくよ。</p>
+      </div>
+      <div class="completion"><strong id="cleared-count">0</strong><span id="stage-total"> / 26 クリア</span></div>
+    </div>
+    <div class="world">
+      <div id="roadmap" class="roadmap">
+        <svg id="paths" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="map-nodes"></div>
+        <div id="map-rex" class="map-rex" aria-hidden="true"><img src="assets/rex-8.webp" alt=""></div>
+      </div>
+      <section id="stage-list" class="stage-list" aria-label="ステージのモード"></section>
+    </div>
+    <footer class="credits">九九の<ruby>音声<rt>おんせい</rt></ruby>に HTS Voice “Mei” を<ruby>使用<rt>しよう</rt></ruby>。<a href="assets/voice/mei-license.txt">ライセンス</a></footer>
+    <p id="map-message" class="visually-hidden" role="status"></p>
+  </section>
+  <section id="play" hidden aria-label="九九バトル">
+    <div class="game-hud">
+      <button id="back" class="small-btn" type="button">ステージへ</button>
+      <div id="stage-title" class="game-title"></div>
+      <div class="game-progress"><div id="lives" class="lives" aria-label="ハート 3つ"></div><div id="track" aria-hidden="true"></div><span id="count"></span></div>
+    </div>
+    <div class="arena" id="arena" data-phase="run">
+      <div class="landscape" id="landscape"></div>
+      <div class="arena-shade"></div>
+      <div class="ground"></div>
+      <div class="rex actor"><img id="rex" alt="ティラノサウルス"></div>
+      <div class="foe actor"><img id="enemy" alt=""><span id="enemy-name"></span></div>
+      <div class="flare" aria-hidden="true">✦</div>
+      <div id="prompt" class="question" hidden>
+        <span class="question-label"><ruby>九九<rt>くく</rt></ruby>のもんだい</span>
+        <div id="formula" aria-live="polite"></div>
+        <button id="read" class="small-btn read" type="button"><span aria-hidden="true">♪</span> よみかたをきく</button>
+      </div>
+      <div id="choose" class="choose" hidden>
+        <p>こたえをえらぼう</p>
+        <div id="answers" class="answers"></div>
+      </div>
+      <div id="feedback" class="feedback" role="status"></div>
+    </div>
+    <div id="win" class="win" hidden>
+      <article class="result" aria-labelledby="win-title">
+        <p class="victory-mark" aria-hidden="true">★</p>
+        <h2 id="win-title" tabindex="-1">ステージクリア！</h2>
+        <p id="win-summary"></p>
+        <p id="unlock"></p>
+        <div class="result-buttons">
+          <button id="next" class="primary" type="button"></button>
+          <button id="again" class="small-btn" type="button">もういちど</button>
+          <button id="win-back" class="small-btn" type="button">ステージへ</button>
+        </div>
+      </article>
+    </div>
+    <div id="loss" class="win" hidden>
+      <article class="result" aria-labelledby="loss-title">
+        <p class="victory-mark loss-mark" aria-hidden="true">♥</p>
+        <h2 id="loss-title" tabindex="-1">ゲームオーバー</h2>
+        <p id="loss-summary"></p>
+        <div class="result-buttons">
+          <button id="retry" class="primary" type="button">もういちど</button>
+          <button id="loss-back" class="small-btn" type="button">地図へもどる</button>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>
