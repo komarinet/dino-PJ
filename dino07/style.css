@@ -177,3 +177,46 @@ body.suspended .battle *,body.suspended .hero *{animation-play-state:paused!impo
 .falling-water{top:25%;height:53%;left:65%;width:20%;opacity:.85;mask-image:linear-gradient(to right,transparent,black 13%,black 87%,transparent)}
 .falling-water img:first-child{mask-image:linear-gradient(to bottom,transparent,black 8%,black 90%,transparent)}
 .home .hero img{max-height:48%}
+
+/* Gameplay visual polish v3: organic atmosphere and collision-safe landscape HUD. */
+body.playing #fullscreen{display:none}
+.battle .hud{display:flex;padding:5px max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left));gap:clamp(5px,1vw,14px)}
+.hud .hud-controls{display:flex;flex:none;gap:clamp(5px,1vw,12px);align-items:center}
+.hud .hud-controls button{width:clamp(38px,7.5vh,54px);height:clamp(34px,9vh,54px);min-height:0;padding:0;display:grid;place-items:center;font-size:clamp(17px,4.1vh,25px);border:1px solid #82d8db}
+.hud .battle-full{background:#142f3b}
+.hud-score{width:clamp(82px,17vw,190px)}
+.hud-title{min-width:0;flex:1}
+.hud-title strong{font-size:clamp(12px,3.5vh,24px)}
+.hud-title .mini{white-space:nowrap}
+.weather.rain{background:linear-gradient(180deg,#17273561 0%,#263f504d 40%,#243b471a 100%);animation:none!important}
+.weather-rain .parallax.far{filter:brightness(.64) saturate(.68)}
+.weather-rain .parallax.mid{filter:brightness(.75) saturate(.72)}
+.weather-rain .parallax.ground,.weather-rain .parallax.blend-edge,.weather-rain .parallax.near{filter:brightness(.79) saturate(.72)}
+.weather-rain .scene-fx{filter:brightness(.75) saturate(.8)}
+.rain-particles{position:absolute;inset:0 0 clamp(62px,16vh,115px);width:100%;height:calc(100% - clamp(62px,16vh,115px));z-index:3;pointer-events:none;opacity:.8;mask-image:linear-gradient(to bottom,transparent 5%,black 16%,black 94%,transparent)}
+.reduce .rain-particles{display:none}
+.parallax.ground{height:22%;mask-image:linear-gradient(to bottom,transparent 0%,black 20%,black 100%)}
+.parallax.blend-edge{height:7%;top:auto;bottom:18%;background-size:auto 310%;background-position:left 12%;opacity:.47;z-index:2;mask-image:linear-gradient(to bottom,transparent,black 55%,transparent)}
+.parallax.near{height:16%;mask-image:linear-gradient(to bottom,transparent,black 35%,black)}
+.fern-fx{left:4%;width:15%;height:28%;bottom:16%;opacity:.84}
+.field{padding-bottom:clamp(7px,8.8vh,80px)}
+.player.sprite{width:44%;height:91%;isolation:isolate;filter:none;align-self:flex-end}
+.player.sprite[data-age=baby]{height:65%}
+.player.sprite[data-age=juvenile]{height:80%}
+.player.sprite[data-age=adult]{height:94%}
+.player.sprite canvas{position:relative;z-index:1;filter:drop-shadow(0 3px 3px #0005)}
+.player.sprite::before,.enemy::before{content:"";position:absolute;z-index:0;pointer-events:none;bottom:1.5%;left:18%;width:64%;height:6%;border-radius:50%;background:radial-gradient(ellipse,#090c0caa 0%,#09100f70 46%,transparent 76%);transform:scaleY(.65)}
+.player.sprite[data-age=baby]::before{width:56%;left:22%}
+.enemyrow{width:54%;height:100%;padding-bottom:0}
+.enemy{height:100%;position:relative;isolation:isolate;justify-content:flex-end;gap:3px}
+.enemy img{position:relative;z-index:1;height:var(--enemy-height,60%);max-height:var(--enemy-height,60%)!important;width:100%;max-width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 3px 3px #0004)}
+.enemy.big img,.mode-boss .enemy img{max-height:var(--enemy-height,85%)!important}
+.enemy.tiny img{max-height:var(--enemy-height,19%)!important;max-width:70%}
+.enemy::before{bottom:-1%;height:5%;left:19%;width:62%}
+.enemy.tiny::before{width:29%;left:35%}
+.enemyname{position:absolute;bottom:-1.35em;z-index:2;font-size:clamp(9px,2.55vh,14px);padding:2px 4px;line-height:1.1}
+.enemy .bubble{z-index:4;margin-bottom:2px;font-size:clamp(19px,6.2vh,48px)}
+.mode-double .enemy .bubble,.mode-triple .enemy .bubble{font-size:clamp(14px,4.4vh,32px)}
+.mode-triple .enemyname{font-size:clamp(8px,2vh,12px)}
+.enemy.dead::before{opacity:0}
+@media(max-height:390px) and (orientation:landscape){.field{padding-bottom:clamp(9px,7.8vh,36px)}.hud .hud-controls button{min-width:34px;width:34px;height:32px;font-size:18px}.hud .hud-score{width:clamp(75px,16vw,130px)}}
