@@ -220,3 +220,47 @@ body.playing #fullscreen{display:none}
 .mode-triple .enemyname{font-size:clamp(8px,2vh,12px)}
 .enemy.dead::before{opacity:0}
 @media(max-height:390px) and (orientation:landscape){.field{padding-bottom:clamp(9px,7.8vh,36px)}.hud .hud-controls button{min-width:34px;width:34px;height:32px;font-size:18px}.hud .hud-score{width:clamp(75px,16vw,130px)}}
+
+/* V4: questions are a separate, topmost interaction layer for all battle types. */
+.question-layer{position:absolute;z-index:12;top:calc(clamp(46px,11vh,70px) + clamp(5px,1.6vh,15px));left:45%;right:2%;display:grid;grid-template-columns:repeat(var(--slots,1),minmax(0,1fr));align-items:start;justify-items:center;gap:4px;pointer-events:none}
+.question-layer .bubble{grid-column:calc(var(--slot) + 1);position:static;max-width:100%;font-size:clamp(19px,5.7vh,44px);padding:6px 10px;line-height:1.1;text-align:center;box-shadow:0 2px 8px #0008}
+.question-layer .bubble.active{box-shadow:0 0 13px #ffe77c88}
+.mode-double .question-layer .bubble,.mode-triple .question-layer .bubble{font-size:clamp(13px,4.2vh,30px);padding:4px 5px}
+.mode-double .question-layer,.mode-triple .question-layer{left:43%;right:1.5%}
+.mode-swarm .question-layer{left:auto;right:4%;width:min(52%,330px)}
+.mode-swarm .swarm{inset:43% 0 0}
+.battle[data-phase=travel] .question-layer{visibility:hidden}
+.field .notice{left:28%;top:12%;max-width:48%;white-space:normal;z-index:5}
+@media(max-height:380px){.question-layer{top:calc(clamp(46px,11vh,70px) + 3px)}.question-layer .bubble{padding:3px 5px}.mode-triple .question-layer .bubble{font-size:clamp(11px,3.7vh,20px)}}
+
+/* Museum: a physical-looking empty stage, with skeleton revealed only at completion. */
+.view-museum .panel{min-height:0;gap:7px}
+.museum-hall{position:relative;isolation:isolate;overflow:hidden;width:100%;height:clamp(160px,49vh,570px);flex:none;border:1px solid #58626a;border-radius:12px;background:linear-gradient(180deg,#06090d 0%,#141a20 70%,#30343b 100%);box-shadow:inset 0 0 70px #0009}
+.museum-wall{position:absolute;inset:0 0 20%;background:repeating-linear-gradient(90deg,transparent 0 24.7%,#c1cfda15 24.8% 25%),linear-gradient(180deg,#03060b,#252b32);z-index:-1}
+.museum-light{position:absolute;z-index:1;top:0;width:36%;height:87%;background:linear-gradient(180deg,#ffe8ad8c,#ffe1a833 35%,#ffe7ad0b 87%,transparent);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);filter:blur(1px);pointer-events:none}
+.light-left{left:4%;transform:rotate(-8deg);transform-origin:50% 0}.light-right{right:4%;transform:rotate(8deg);transform-origin:50% 0}.light-center{left:32%;opacity:.85}
+.museum-plinth{position:absolute;left:5%;right:5%;bottom:9%;height:13%;border-radius:50% 50% 6px 6px / 35% 35% 6px 6px;background:linear-gradient(#65635d,#32353b 42%,#171a20 45%,#2c3037);box-shadow:0 10px 18px #000b;z-index:2}
+.museum-plaque{position:absolute;bottom:2%;left:0;right:0;text-align:center;color:#e7d4a9;letter-spacing:.18em;font-size:clamp(9px,2vh,14px);z-index:5}
+.museum-skeleton{position:absolute;z-index:3;left:4%;top:5%;width:92%;height:75%;object-fit:contain;object-position:center bottom;filter:brightness(1.32) contrast(1.05) drop-shadow(0 3px 7px #000a)}
+.museum-hall.complete{background:radial-gradient(ellipse at 50% 50%,#41403a,#11161d 75%)}
+.museum-hall.reveal .museum-light{animation:lights-on 2.5s both}.museum-hall.reveal .light-center{animation-delay:.4s}.museum-hall.reveal .light-right{animation-delay:.8s}.museum-hall.reveal .museum-skeleton{animation:exhibit-reveal 3s .4s both}
+@keyframes lights-on{0%{opacity:0}35%{opacity:.8}100%{opacity:1}}@keyframes exhibit-reveal{0%{opacity:0;transform:scale(.93)}100%{opacity:1;transform:scale(1)}}
+.reduce .museum-hall.reveal *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.museum-hall.reveal *{animation:none!important}}
+.fossil-collection{display:grid;grid-template-columns:repeat(9,1fr);gap:4px}.fossil-collection span{border:1px solid #48616b;border-radius:6px;text-align:center;font-size:clamp(10px,2.7vh,15px);padding:4px;background:#102531}.fossil-collection .collected{border-color:#d6be7a;background:#453d26;color:#ffdd8e}.fossil-collection .missing{opacity:.55}
+.museum-facts{padding:9px 14px;background:#10202a;border-radius:9px;border:1px solid #4d6267}.museum-facts h3{margin:0;color:#e7d4a9}.museum-facts p{line-height:1.6}
+.modal.fossil-zoom .panel{display:flex;flex-direction:column;max-width:95vw}.modal.fossil-zoom .zoom-fossil{object-fit:contain;width:100%;height:clamp(140px,61vh,600px)}
+
+/* Fact cards and protected reset. */
+.modal.dex-modal .panel{display:block;max-width:min(94vw,960px);text-align:left}
+.dex-detail{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);gap:12px;align-items:start}
+.dex-art{position:sticky;top:0;background:radial-gradient(ellipse,#273c41,#0b1c26);border-radius:10px;min-height:100px;display:grid;align-items:center}
+.modal.dex-modal .dex-art img{height:clamp(120px,46vh,360px);object-fit:contain;width:100%}
+.dex-copy{min-width:0;padding-right:10px;line-height:1.5}.dex-copy h2{color:#f5e2ad;margin:5px 0}
+.fact-grid{display:grid;grid-template-columns:max-content 1fr;gap:4px 10px;margin:7px 0;padding:8px;background:#0e2330;border-radius:8px;font-size:clamp(12px,2.9vh,17px)}
+.fact-grid dt{color:#a5cbd0}.fact-grid dd{margin:0;font-weight:700}
+.fact-tip{border-left:3px solid #e9c873;padding:7px 10px;margin:8px 0;background:#26312e;border-radius:4px}.fact-tip b{color:#ffe5a0}
+.dex-copy button{display:block;width:100%;margin-top:10px}
+.dex-copy small,.museum-facts small{display:block;color:#bbd0d1}.dex-copy a,.museum-facts a{color:#96e4e3}
+.danger-area{margin-top:14px;border:1px solid #795758;border-radius:8px;padding:10px}.danger-area summary{cursor:pointer;font-weight:bold}.danger{background:#672e36!important;border-color:#e19090!important;color:white!important}
+@media(max-width:540px){.dex-detail{grid-template-columns:1fr}.dex-art{position:static}}
