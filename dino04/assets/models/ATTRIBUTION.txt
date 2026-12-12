@@ -1,0 +1,35 @@
+Juvenile Rex design review model
+Original 3D T. rex model and animations: AnimalAnimator.com
+https://animalanimator.com/free-3d-animated-t-rex-reference/
+Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+Modified for REX RESCUE: body and head coloration, dorsal pattern and texture resolution.
+The source model is included in tools/source/animalanimator-rex.glb.
+This is a design review asset; the playable dinosaur currently uses a different model.
+
+Additional design review models (raptor, trike, spino, pterodactyl)
+Original light GLBs by Grab3D, licensed CC0 1.0:
+https://grab3d.com/models/creatures/velociraptor/
+https://grab3d.com/models/creatures/triceratops/
+https://grab3d.com/models/creatures/spinosaurus/
+https://grab3d.com/models/creatures/pterodactyl/
+https://creativecommons.org/publicdomain/zero/1.0/
+Reduced from 153k–400k to 45k triangles apiece for mobile design review.
+These static meshes are not gameplay characters or finished animations.
+The pterodactyl is shown separately as a winged-reptile look candidate; it is
+not represented as a Pteranodon model.
+
+Brachiosaurus static review model: Grab3D light GLB, CC0 1.0, reduced to 45k triangles.
+https://grab3d.com/models/creatures/brachiosaurus/
+Dilophosaurus static review model: "Dilophosaurus" by Marcel Schanz (mschanz), CC BY 4.0.
+https://sketchfab.com/3d-models/dilophosaurus-d09b3aa874db4e1cbf29a14797ca351f
+https://creativecommons.org/licenses/by/4.0/
+The GLB was resized and optimized with Meshopt and KTX2 for the Paleo Sphere
+educational viewer, then reused here as a design-review candidate. No animation
+or gameplay integration is claimed.
+https://github.com/SubashRandika/paleo-sphere
+Parent Tyrannosaurus static 3D model: "T-Rex" by Grab3D, CC0 1.0.
+https://grab3d.com/models/creatures/t-rex/
+Light GLB decimated to about 16% of its source triangles for mobile review.
+This is a separate whole-body source model, not a scaled copy of the juvenile.
+It has no skeletal animation yet.
