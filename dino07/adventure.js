@@ -91,11 +91,11 @@ function allyArt(s){
 }
 function collection(){
  const n=creatures.filter(c=>data.dex.includes(c.id)).length;
- return '<div class="collection"><b>発見 '+n+' / '+creatures.length+'</b><progress value="'+n+'" max="'+creatures.length+'"></progress><span>相棒　'+creatures[journal().ally].name+'</span><span>'+(n===creatures.length?'🏆 黄金の図鑑':'全部そろうと 黄金の図鑑に！')+'</span></div>';
+ return '<div class="collection"><button class="lab-btn" data-action="lab">大きさくらべ</button><b>発見 '+n+' / '+creatures.length+'</b><progress value="'+n+'" max="'+creatures.length+'"></progress><span>相棒　'+creatures[journal().ally].name+'</span><span>'+(n===creatures.length?'🏆 黄金の図鑑':'全部そろうと 黄金の図鑑に！')+'</span></div>';
 }
 function dossier(id){
  const rec=record(id),lv=level(id);
- const lengths=[12,1.8,9,1,9,8,14,6],mass=['約8t','約15kg','約6t','約3kg','約3t','約6t','約7t','約25kg'];
+ const lengths=bodyLength,mass=['約8t','約15kg','約6t','約3kg','約3t','約6t','約7t','約25kg'];
  const m=lengths[id], width=n=>100*n/Math.max(1.7,m);
  const scale=m?'<div class="scale">体重の目安　'+mass[id]+'<br>人の身長 1.7m<i style="width:'+width(1.7)+'%"></i>'+(id===7?'翼のはば':'全長')+' '+m+'m<i style="width:'+width(m)+'%"></i></div>':'';
  const stats=([ [9,6,5],[6,3,10],[7,10,4],[3,2,9],[7,8,3],[6,10,2],[10,5,5],[5,3,10] ][id]||[5+id%5,4+id%6,5+(id*3)%5]);
@@ -192,4 +192,25 @@ function fitPortrait(){
   svg.style.height=img.naturalHeight*ratio+'px';
  }
  img.addEventListener('load',fit,{once:true});fit();
+}
+
+const bodyLength=[12,1.8,9,1,9,8,14,6];
+function lab(a,b){
+ const ids=bodyLength.map((_,i)=>i).filter(i=>i!==7&&data.dex.includes(i));
+ if(ids.length<2){
+  modal('<h2>大きさくらべ</h2><p>恐竜を 2しゅるい 発見すると、ならべて 見られるよ！</p><button data-action="close">とじる</button>');
+  return;
+ }
+ if(!ids.includes(a))a=ids[0];
+ if(!ids.includes(b)||a===b)b=ids.find(i=>i!==a);
+ const diff=Math.round(Math.abs(bodyLength[a]-bodyLength[b])*10)/10;
+ const max=Math.max(bodyLength[a],bodyLength[b]);
+ const panel=(id,other,side)=>`<article>
+ <select aria-label="${side}の恐竜" data-side="${side}">${ids.map(i=>'<option value="'+i+'" '+(id===i?'selected':i===other?'disabled':'')+'>'+creatures[i].name+'</option>').join('')}</select>
+ <div class="measure"><div style="width:${100*bodyLength[id]/max}%">${pic(id)}</div></div>
+ <strong>約 ${bodyLength[id]} m</strong>
+ <small>${dinosaurFacts[id][2]} ・ ${dinosaurFacts[id][3]}</small>
+ <button data-creature="${id}">くわしく見る</button></article>`;
+ screen('lab','<div class="lab-head"><button data-action="dex">‹ 図鑑</button><b>大きさくらべ</b><span>'+(diff?'全長の差　約 '+diff+' m':'ほぼ 同じ長さ！')+'</span></div><div class="pair">'+panel(a,b,'左')+panel(b,a,'右')+'</div><p class="lab-note">全長の目安を 同じ縮尺の線で 表したよ。絵は ポーズや 角度によって 見え方が ちがうよ。</p>');
+ app.querySelectorAll('[data-side]').forEach(sel=>sel.onchange=()=>lab(...Array.from(app.querySelectorAll('[data-side]'),x=>Number(x.value))));
 }

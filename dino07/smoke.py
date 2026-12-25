@@ -102,3 +102,21 @@ with sync_playwright() as pw:
  assert e("!!document.querySelector('.cutin')")
  assert not errors,errors
  print('sprint, special ok')
+
+ e("data.dex=[0];dex();lab()")
+ assert e("!!document.querySelector('.modal')")
+ e("data.dex=[0,1,2,3,4,5,6,7];dex()")
+ p.locator('.lab-btn').click(timeout=2000)
+ p.locator('select').nth(1).select_option('2')
+ assert e("document.querySelector('.lab-head span').textContent.includes('3 m')")
+ p.wait_for_timeout(150)
+ p.screenshot(path='/tmp/lab.png')
+ p.locator('select').first.select_option('4')
+ assert e("document.querySelector('.lab-head span').textContent.includes('同じ')")
+ assert not errors,errors
+ print('comparison ok')
+
+ for w,h in [(568,320),(844,390)]:
+  p.set_viewport_size({'width':w,'height':h})
+  assert e("!document.querySelector('#fullscreen').offsetWidth||document.querySelector('.lab-head span').getBoundingClientRect().right<=document.querySelector('#fullscreen').getBoundingClientRect().left")
+ print('lab layout ok')
