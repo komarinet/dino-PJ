@@ -200,3 +200,18 @@ with sync_playwright() as pw:
   p.wait_for_function("!document.querySelector('.fury-fx')",timeout=2000)
  assert not errors,errors
  print('boss phase and attacks OK')
+
+ # Verify all multiplication recordings through Chromium's audio decoder.
+ count=e("""async()=>{
+  const ctx=new AudioContext();
+  const ids=audioFiles.voice;
+  for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(async id=>{
+   const response=await fetch('audio/voice/'+id+'.ogg?v=rhythm2');
+   const clip=await ctx.decodeAudioData(await response.arrayBuffer());
+   if(clip.duration<.2||clip.duration>=7)throw Error(id);
+  }));
+  await ctx.close();
+  return new Set(ids).size;
+ }""")
+ assert count==162 and not errors,errors
+ print('all 162 recordings decode')

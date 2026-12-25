@@ -1,5 +1,29 @@
-# dino07 / v17 黒晶獣の溶岩と天雷竜の雷撃を第2形態に実装
+# dino07 / v18 九九の全段を試聴し、不要な声や発音を23本修正
 
-v7 戦闘 / v8 図鑑・相棒 / v9 探索と宿敵 / v10 特訓・旧セーブ / v11 覚醒とボス / v12 図鑑の全長比較（実在の恐竜を2種発見すると利用可能）。 v13 相棒・メダル。v14 化石1個で博物館の6分割パズルが開放。途中経過と最少手数はjournalに保存。 v15 ホームの夜明けの谷・ティラノを刷新。図鑑から次の冒険での主役を指定。戦闘スキルとXPは相棒。 v16 覚醒BGMと図鑑8種の鳴き声（想像）。 v17 ステージ17と18のボスに第2形態用の外見と攻撃を追加。 Chromiumで途中保存、主役交代、音声デコード、ボス変身とエフェクト終了を確認。実機での長時間動作と九九全問の聴取は未確認。
+v7 戦闘 / v8 図鑑・相棒 / v9 探索と宿敵 / v10 特訓・旧セーブ / v11 覚醒とボス / v12 図鑑の全長比較（実在の恐竜を2種発見すると利用可能）。 v13 相棒・メダル。v14 化石1個で博物館の6分割パズルが開放。途中経過と最少手数はjournalに保存。 v15 ホームの夜明けの谷・ティラノを刷新。図鑑から次の冒険での主役を指定。戦闘スキルとXPは相棒。 v16 覚醒BGMと図鑑8種の鳴き声（想像）。 v17 ステージ17と18のボスに第2形態用の外見と攻撃を追加。 v18 全81問を試聴し、下記の23本を既存音声から編集。出題・正解の計162本のデコード確認を追加。rhythm.py は初回の一括加工用。編集済みファイルには再実行しない。実機での長時間テストは未実施。
+
+audio/voice/a_2x1.ogg
+audio/voice/a_2x3.ogg
+audio/voice/a_2x5.ogg
+audio/voice/a_2x9.ogg
+audio/voice/a_3x7.ogg
+audio/voice/a_5x5.ogg
+audio/voice/a_5x6.ogg
+audio/voice/a_5x9.ogg
+audio/voice/a_7x7.ogg
+audio/voice/a_7x9.ogg
+audio/voice/a_9x2.ogg
+audio/voice/a_9x4.ogg
+audio/voice/q_1x5.ogg
+audio/voice/q_2x1.ogg
+audio/voice/q_4x3.ogg
+audio/voice/q_4x8.ogg
+audio/voice/q_5x8.ogg
+audio/voice/q_6x9.ogg
+audio/voice/q_7x1.ogg
+audio/voice/q_8x7.ogg
+audio/voice/q_8x9.ogg
+audio/voice/q_9x2.ogg
+audio/voice/q_9x6.ogg
 
 再開時は main の game.js、adventure.js、adventure.css とこの記録を確認。既存の保存キーを維持。dino07 で Python Playwright と Chromium を使い python smoke.py を実行。テストは新規ブラウザで行う。
