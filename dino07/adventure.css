@@ -59,3 +59,13 @@ body:not(.reduce) .impact .player:after{content:'';position:absolute;bottom:0;le
 @keyframes ripple{to{translate:5% 4%;opacity:.4}}
 @keyframes soar{0%{translate:0 0}40%{translate:-50vw -3vh}100%{translate:-120vw 6vh}}
 @keyframes drift{from{translate:-2vw 10vh;opacity:.15}to{translate:4vw -16vh;opacity:.9}}
+
+.chapter h2{display:block;min-height:28px;line-height:28px}.chapter .treasure{float:right}
+
+.cutin{pointer-events:none;position:absolute;top:24%;left:0;right:0;z-index:8;height:36%;overflow:hidden;display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(-8deg,#0000 0 7px,#ffc16b55 9px,#0000 12px),linear-gradient(95deg,#160e1c,#a63419,#ff9431,#31121a);clip-path:polygon(0 24%,100% 0,100% 74%,0 100%);animation:sweep .85s both}
+.cutin img{width:35%;height:155%;object-fit:contain;filter:drop-shadow(4px 5px 4px #350800)}
+.cutin strong{font-size:11vh;font-style:italic;color:#ffef96;text-shadow:3px 4px #73150c}
+@keyframes sweep{0%{translate:-100%}25%,70%{translate:0}100%{translate:100%}}
+body:not(.reduce) .battle.fallen .player{animation:fallOut .65s both}
+@media(prefers-reduced-motion:reduce){.cutin{display:none}.wild *,.battle.fallen .player{animation:none!important}}
+@media(max-width:660px){.hud-title strong{font-size:11px}.hp meter{width:38px}.chapter h2{font-size:13px}}

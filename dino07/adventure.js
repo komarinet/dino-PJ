@@ -9,6 +9,7 @@ function enemyMeter(g){
 }
 function styleFight(s,g){
  const el=$('.battle');
+ delete s.freezeUntil;
  if(s.index===s.rival)el.classList.add('rival');
  if(!s.practice&&!s.encounters?.includes(s.index)){
   (s.encounters??=[]).push(s.index);
@@ -22,6 +23,10 @@ function styleFight(s,g){
 function impact(s,g,q){
  const el=$('.battle'), boss=g.type==='boss';
  const power=2+skillPower(s)+(s.combo>0&&s.combo%3===0?2:0)+(s.combo>0&&s.combo%5===0?3:0);
+ if(!data.settings.reduce){
+  s.freezeUntil=performance.now()+85;
+  if(s.combo&&s.combo%5===0)el.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="cutin">'+pic(s.ally||0)+'<strong>必殺！</strong></div>');
+ }
  const hit=Math.min(boss&&!g.rage&&g.end-s.index>1?g.hp-1:g.hp,power);
  g.hp-=hit;
  $('.hp meter').value=g.hp;$('.hp b').textContent=g.hp;
@@ -39,7 +44,7 @@ function impact(s,g,q){
  if(!s.practice){
   const id=g.ids[s.index-g.start];
   const log=record(id);
-  if(!s.encounters?.includes(s.index)){(s.encounters??=[]).push(s.index);log.seen++} if(!g.hp||['double','triple'].includes(g.type))log.wins++;
+  if(!g.hp||['double','triple'].includes(g.type))log.wins++;
   if(s.index===s.rival&&s.firstCorrect){
    label='宿敵に 勝った！ +10 XP ';
    s.rivalWon=true; record(s.ally??0).xp+=10;
@@ -153,4 +158,12 @@ function ecology(scene,weather){
  '<img src="assets/creature7.webp" alt="">'+
  Array.from({length:14},(_,i)=>'<i style="left:'+i*7+'%;top:'+((i*37)%94)+'%;animation-delay:-'+i*.71+'s"></i>').join('')+
  '<span></span></div>';
+}
+
+function timeScore(s){
+ if(!s.stage.timed)return null;
+ const ms=s.results.reduce((sum,x)=>sum+x.durationMs,0)+s.mistakes*3000;
+ const score=Math.max(.01,Math.round(ms/10)/100);
+ journal().best=Math.min(journal().best||Infinity,score);
+ return score;
 }

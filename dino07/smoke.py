@@ -59,3 +59,45 @@ with sync_playwright() as pw:
  assert e('session.rivalWon')
  assert not errors,errors
  print('secret, chest, fossils, rival ok')
+
+ # Pre-upgrade save, portrait suspension and small landscape screens
+ e("""()=>{data.settings.reduce=true;start(stages[0]);session.scene=0;session.weather='clear';session.lives=1;
+ session.groups[0].ids[0]=2;delete session.ally;delete session.guard;
+ delete session.groups[0].hp;delete session.groups[0].maxHp;delete data.journal;persist()}""")
+ p.reload()
+ e('resume()')
+ assert e('session.lives===1&&session.groups[0].hp===2')
+ for w,h in [(568,320),(844,390),(1280,720)]:
+  p.set_viewport_size({'width':w,'height':h})
+  p.wait_for_timeout(180)
+  assert e("Array.from(document.querySelectorAll('[data-answer]')).every(b=>{let r=b.getBoundingClientRect();return r.bottom<=innerHeight+1 && r.right<=innerWidth+1})")
+  if w==568:p.screenshot(path='/tmp/battle.png')
+ p.set_viewport_size({'width':390,'height':844})
+ e('answer(1)')
+ assert e('session.index===0')
+ p.set_viewport_size({'width':844,'height':390})
+ p.wait_for_timeout(100)
+ e('answer(session.choice.find(n=>n!==1))')
+ p.wait_for_timeout(800)
+ assert e("view==='defeat'&&!data.session")
+ p.locator('[data-action="revive"]').click(timeout=2000)
+ for i in range(3):
+  p.locator('[data-review="'+str(e("session.review[session.step].answer"))+'"]').click(timeout=2000)
+ assert e('session.revived&&session.lives===1')
+ e('home()')
+ p.wait_for_timeout(150)
+ p.screenshot(path='/tmp/home.png')
+ assert not errors,errors
+ print('legacy, mobile layout, defeat and revival ok')
+
+ assert e("document.querySelector('.hero img').naturalWidth>0")
+ e("practice()")
+ p.locator('[data-action="sprint"]').click(timeout=2500)
+ for i in range(9):
+  e("answer(session.queue[session.index].answer);if(session.index<9)battle(false)")
+ e('finish()')
+ assert e("journal().best>0&&data.last.time===journal().best")
+ e("data.settings.reduce=false;start(stages[0]);session.scene=0;session.combo=4;battle(false);answer(1)")
+ assert e("!!document.querySelector('.cutin')")
+ assert not errors,errors
+ print('sprint, special ok')
