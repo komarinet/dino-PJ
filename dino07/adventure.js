@@ -16,7 +16,7 @@ function styleFight(s,g){
   record(g.ids[s.index-g.start]).seen++;
  }
  el.classList.toggle('giant',s.giant===s.index);
- el.classList.toggle('awaken',s.lives===1&&!s.practice);
+ battleMusic(s);
  el.classList.toggle('rage',!!g.rage);
  if(g.type==='boss'&&s.index===g.start)el.classList.add('arrival');
 }
@@ -27,12 +27,14 @@ function impact(s,g,q){
   s.freezeUntil=performance.now()+85;
   if(s.combo&&s.combo%5===0)el.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="cutin">'+pic(s.ally||0)+'<strong>必殺！</strong></div>');
  }
- const hit=Math.min(boss&&!g.rage&&g.end-s.index>1?g.hp-1:g.hp,power);
+ // Enraged bosses block one bonus point, never the base hit.
+ const damage=g.rage&&power>2?power-1:power;
+ const hit=Math.min(boss&&!g.rage&&g.end-s.index>1?g.hp-1:g.hp,damage);
  g.hp-=hit;
  $('.hp meter').value=g.hp;$('.hp b').textContent=g.hp;
  let label=power>=5?'必殺！ ':power>2?'コンボ！ ':'';
  if(boss&&g.hp&&g.hp<=g.maxHp/2&&!g.rage){
-  g.rage=true;label='第2形態！ ';el.classList.add('rage');audioCue('se','boss_roar');
+  g.rage=true;label='第2形態！ ガード！ ';el.classList.add('rage');audioCue('se','boss_roar');
  }
  if(!g.hp&&s.index+1<g.end){
   // A combo KO calls reinforcements. Never skip a multiplication.
@@ -166,4 +168,28 @@ function timeScore(s){
  const score=Math.max(.01,Math.round(ms/10)/100);
  journal().best=Math.min(journal().best||Infinity,score);
  return score;
+}
+
+function battleMusic(s){
+ const awake=s.lives===1&&!s.practice;
+ $('.battle').classList.toggle('awaken',awake);
+ const song=awake?'finalboss':s.practice?'training':s.stage.type==='final'?(s.stage.id===17?'midboss':'finalboss'):'stage_'+s.scene;
+ if(requestedBgm!==song)audioCue('bgm',song);
+}
+// Normalized eye positions in the original, uncropped portraits.
+function portraitArt(id){
+ const eye=[[.843,.089],[.154,.07],[.245,.383],[.113,.096],[.088,.576],[.133,.456],[.182,.235],[.28,.186]][creatures[id].asset];
+ if(!eye)return pic(id);
+ return '<div class="living">'+pic(id)+'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="'+eye[0]*100+'" cy="'+eye[1]*100+'" rx="1.6" ry="1.7" /></svg></div>';
+}
+function fitPortrait(){
+ const box=$('.living');if(!box)return;
+ const img=box.querySelector('img'),svg=box.querySelector('svg');
+ function fit(){
+  if(!img.naturalWidth)return;
+  const ratio=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
+  svg.style.width=img.naturalWidth*ratio+'px';
+  svg.style.height=img.naturalHeight*ratio+'px';
+ }
+ img.addEventListener('load',fit,{once:true});fit();
 }

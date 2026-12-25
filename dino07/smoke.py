@@ -28,6 +28,7 @@ with sync_playwright() as pw:
 
  e("data.dex=[0,1,2,3,4,5,6,7];tab='dino';dex()")
  p.locator('[data-creature="2"]').click()
+ assert e("!!document.querySelector('.living svg')")
  p.locator('[data-book="fav"]').click()
  p.locator('[data-book="ally"]').click()
  assert e('journal().ally===2&&record(2).fav')

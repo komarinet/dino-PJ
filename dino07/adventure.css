@@ -69,3 +69,13 @@ body:not(.reduce) .impact .player:after{content:'';position:absolute;bottom:0;le
 body:not(.reduce) .battle.fallen .player{animation:fallOut .65s both}
 @media(prefers-reduced-motion:reduce){.cutin{display:none}.wild *,.battle.fallen .player{animation:none!important}}
 @media(max-width:660px){.hud-title strong{font-size:11px}.hp meter{width:38px}.chapter h2{font-size:13px}}
+
+.living{position:relative;display:grid;place-items:center}
+.living svg{position:absolute;pointer-events:none;overflow:visible}
+.living ellipse{opacity:0;transform-box:fill-box;transform-origin:center;fill:#725035}
+.modal .dex-art .living img{animation:none}
+@media(prefers-reduced-motion:no-preference){
+body:not(.reduce) .living{transform-origin:bottom;animation:inhale 3.3s infinite ease-in-out}
+body:not(.reduce) .living ellipse{animation:blink 5.5s infinite}
+}
+@keyframes blink{0%,73%,77%,100%{opacity:0;scale:1 0}74%,76%{opacity:1;scale:1}}
