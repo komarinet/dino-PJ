@@ -25,3 +25,17 @@ with sync_playwright() as pw:
  assert e("data.cleared.includes(17)")
  assert not errors,errors
  print('battle ok')
+
+ e("data.dex=[0,1,2,3,4,5,6,7];tab='dino';dex()")
+ p.locator('[data-creature="2"]').click()
+ p.locator('[data-book="fav"]').click()
+ p.locator('[data-book="ally"]').click()
+ assert e('journal().ally===2&&record(2).fav')
+ e('start(stages[0]);answer(session.choice.find(n=>n!==1))')
+ assert e('session.lives===3&&!session.guard')
+ e('battle(false);answer(session.queue[0].answer)')
+ assert e('record(2).xp===1')
+ e('dex()')
+ p.screenshot(path='/tmp/dex.png')
+ assert not errors,errors
+ print('collection ok')
