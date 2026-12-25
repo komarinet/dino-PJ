@@ -72,7 +72,7 @@ function playAudio(type,id){
   let old=audioPlayer.bgm;if(old?.datasetId===id){if(old.paused&&audioUnlocked&&!suspended)old.play().catch(()=>{});return old}
   if(old)old.pause();let a=new Audio('audio/bgm/'+id+'.ogg');a.loop=id!=='clear'&&id!=='ending';a.datasetId=id;a.volume=audioPlayer.voice&&!audioPlayer.voice.paused?.10:.35;audioPlayer.bgm=a;if(!suspended)a.play().catch(()=>{});return a
  }
- if(type==='voice'){stopVoice();let generation=voiceGeneration;let a=new Audio('audio/voice/'+id+'.ogg?v=qwen4');a.datasetId=id;audioPlayer.voice=a;duck(true);const reset=()=>{if(generation===voiceGeneration)duck(false)};a.addEventListener('ended',reset,{once:true});a.addEventListener('error',reset,{once:true});if(!suspended)a.play().catch(reset);else reset();return a}
+ if(type==='voice'){stopVoice();let generation=voiceGeneration;let a=new Audio('audio/voice/'+id+'.ogg?v=rhythm1');a.datasetId=id;audioPlayer.voice=a;duck(true);const reset=()=>{if(generation===voiceGeneration)duck(false)};a.addEventListener('ended',reset,{once:true});a.addEventListener('error',reset,{once:true});if(!suspended)a.play().catch(reset);else reset();return a}
  if(suspended)return;
  const a=new Audio('audio/se/'+id+'.ogg?v=2');a.volume=.65;a.play().catch(()=>{});return a
 }
