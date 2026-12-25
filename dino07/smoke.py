@@ -189,3 +189,14 @@ with sync_playwright() as pw:
   assert e('playingCall===null')
  assert not errors,errors
  print('all 8 calls decode')
+
+ for stage,kind in [(16,'magma'),(17,'thunder')]:
+  e("data.settings.reduce=true;journal().ally=0;start(stages["+str(stage)+"]);session.scene=0;session.weather='clear';session.index=session.queue.length-2;session.choice=null;session.groups.at(-1).rage=true;session.groups.at(-1).hp=4;session.groups.at(-1).maxHp=10;battle(false)")
+  p.wait_for_function("document.querySelector('.enemy img').naturalWidth>0",timeout=2500)
+  p.screenshot(path='/tmp/'+kind+'.png')
+  assert e("document.querySelector('.battle').dataset.fury==='"+kind+"'")
+  e("data.settings.reduce=false;battle(false);answer(session.choice.find(n=>n!==session.queue[session.index].answer))")
+  assert e("session.lives===2 && !!document.querySelector('.fury-fx')")
+  p.wait_for_function("!document.querySelector('.fury-fx')",timeout=2000)
+ assert not errors,errors
+ print('boss phase and attacks OK')

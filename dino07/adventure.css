@@ -140,3 +140,18 @@ body:not(.reduce) .player.leader.swing.attack img{animation:sweepTail .66s both}
 @keyframes bash{25%{rotate:7deg;translate:-6% 0}55%{translate:27% 0;rotate:-4deg}}
 @keyframes leap{38%{translate:14% -24%;rotate:-7deg}55%{translate:26% -5%;rotate:5deg}}
 @keyframes sweepTail{30%{rotate:-9deg}60%{rotate:6deg;translate:16% 0}}
+
+.battle[data-fury=thunder] .enemy img{filter:drop-shadow(0 0 12px #4bcaff)}
+.battle[data-fury=magma] .enemy img{filter:drop-shadow(0 0 12px #ff6818)}
+[data-fury] .enemyname{background:#061328dc;color:#fff}
+[data-fury=thunder] .field{background:linear-gradient(90deg,transparent 35%,#005aff30)}
+[data-fury=magma] .field{background:linear-gradient(18deg,transparent 45%,#ff60002e)}
+.fury-fx{position:absolute;inset:17% 0 22%;z-index:5;pointer-events:none;animation:burstOut .61s both}
+.fury-fx svg{width:100%;height:100%;fill:#eeffff;filter:drop-shadow(0 0 4px #0ef) drop-shadow(0 0 9px #257fff)}
+.fury-fx i{position:absolute;bottom:0;left:17%;height:76%;width:7%;clip-path:polygon(0 100%,21% 26%,68% 0,100% 100%);background:linear-gradient(110deg,#e02e05,#ffed67 32%,#ab3000 35%,#351706);animation:eruption .43s backwards}
+.fury-fx i:nth-child(2){left:27%;height:51%;animation-delay:.04s}
+.fury-fx i:nth-child(3){left:34%;height:40%;animation-delay:.08s}
+.fury-fx i:nth-child(4){left:12%;height:48%;animation-delay:.1s}
+.fury-fx i:nth-child(5){left:23%;height:60%;animation-delay:.12s}
+@keyframes eruption{from{translate:0 100%}}
+@keyframes burstOut{0%,100%{opacity:0}20%,64%{opacity:1}}

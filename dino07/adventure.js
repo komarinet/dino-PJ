@@ -18,6 +18,7 @@ function styleFight(s,g){
  el.classList.toggle('giant',s.giant===s.index);
  battleMusic(s);
  el.classList.toggle('rage',!!g.rage);
+ phaseArt(s,g);
  if(g.type==='boss'&&s.index===g.start)el.classList.add('arrival');
 }
 function impact(s,g,q){
@@ -38,7 +39,7 @@ function impact(s,g,q){
  $('.hp meter').value=g.hp;$('.hp b').textContent=g.hp;
  let label=power>=5?'必殺！ ':power>2?'コンボ！ ':'';
  if(boss&&g.hp&&g.hp<=g.maxHp/2&&!g.rage){
-  g.rage=true;label='第2形態！ ガード！ ';el.classList.add('rage');audioCue('se','boss_roar');
+  g.rage=true;label='第2形態！ ガード！ ';el.classList.add('rage');phaseArt(s,g);audioCue('se','boss_roar');
  }
  if(!g.hp&&s.index+1<g.end){
   // A combo KO calls reinforcements. Never skip a multiplication.
@@ -309,4 +310,29 @@ let playingCall;
 function stopCall(){
  playingCall?.pause();
  playingCall=null;
+}
+
+function phaseArt(s,g){
+ if(!g.rage||g.type!=='boss')return;
+ const id=g.ids[s.index-g.start];
+ if(id!==14&&id!==15)return;
+ const kind=id===14?'magma':'thunder';
+ const el=$('.battle'),img=el.querySelector('.enemy img');
+ el.dataset.fury=kind;
+ img.src='assets/'+kind+'.webp';
+ img.alt=creatures[id].name+' 第2形態';
+ el.querySelector('.enemyname').textContent=id===14?'溶岩のよろい':'天雷のつばさ';
+}
+function counterStrike(s){
+ const el=$('.battle'),kind=el.dataset.fury;
+ if(!kind||data.settings.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const fx=document.createElement('div');
+ fx.className='fury-fx';
+ fx.setAttribute('aria-hidden','true');
+ fx.innerHTML=kind==='thunder'?
+ '<svg viewBox="0 0 800 250" preserveAspectRatio="none"><path d="M560 80 407 136 432 92 172 173 381 64 362 107Z M329 116 271 168 280 148 193 210 287 129 282 151Z"/></svg>':
+ '<i></i><i></i><i></i><i></i><i></i>';
+ el.querySelector('.fury-fx')?.remove();
+ el.append(fx);
+ fx.addEventListener('animationend',e=>{if(e.target===fx)fx.remove()});
 }
