@@ -22,7 +22,8 @@ function styleFight(s,g){
 }
 function impact(s,g,q){
  const el=$('.battle'), boss=g.type==='boss';
- const power=2+skillPower(s)+(s.combo>0&&s.combo%3===0?2:0)+(s.combo>0&&s.combo%5===0?3:0);
+ const support=skillPower(s);
+ const power=2+support+(s.combo>0&&s.combo%3===0?2:0)+(s.combo>0&&s.combo%5===0?3:0);
  if(!data.settings.reduce){
   s.freezeUntil=performance.now()+85;
   if(s.combo&&s.combo%5===0)el.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="cutin">'+pic(s.ally||0)+'<strong>必殺！</strong></div>');
@@ -30,6 +31,9 @@ function impact(s,g,q){
  // Enraged bosses block one bonus point, never the base hit.
  const damage=g.rage&&power>2?power-1:power;
  const hit=Math.min(boss&&!g.rage&&g.end-s.index>1?g.hp-1:g.hp,damage);
+ const base=power-support;
+ const extra=Math.max(0,hit-(g.rage?Math.max(2,base-1):base));
+ if(extra)assist(s,'attack','れんけい +'+extra);
  g.hp-=hit;
  $('.hp meter').value=g.hp;$('.hp b').textContent=g.hp;
  let label=power>=5?'必殺！ ':power>2?'コンボ！ ':'';
@@ -47,13 +51,19 @@ function impact(s,g,q){
   const id=g.ids[s.index-g.start];
   const log=record(id);
   if(!g.hp||['double','triple'].includes(g.type))log.wins++;
+  const prev=level(s.ally??0);
+  s.startXP??=record(s.ally??0).xp;
   if(s.index===s.rival&&s.firstCorrect){
    label='宿敵に 勝った！ +10 XP ';
    s.rivalWon=true; record(s.ally??0).xp+=10;
   }
   const ally=record(s.ally??0);
   ally.xp+=s.firstCorrect?2:1;
-  if(s.combo&&s.combo%5===0&&[3,7].includes(s.ally))s.lives=Math.min(3,s.lives+1);
+  if(s.combo&&s.combo%5===0&&[3,7].includes(s.ally)&&s.lives<3){
+   s.lives++;assist(s,'heal','かいふく ♥ +1');audioCue('se','heal');
+  }
+  if(level(s.ally??0)>prev)assist(s,'level','Lv.'+level(s.ally??0)+' にアップ！');
+  $('.hud-score small').textContent='COMBO '+s.combo+'　'+'♥'.repeat(s.lives);
  }
  el.classList.add('impact');
  if(!g.hp)el.classList.add('knockout');
@@ -78,11 +88,12 @@ function skillPower(s){
 }
 function team(s){
  const id=s.ally=journal().ally;
+ s.startXP=record(id).xp;
  s.guard=!s.practice&&[2,5].includes(id);
  s.blessing=!s.practice&&data.fossils.length===18;
 }
 function loseHeart(s){
- if(s.guard){s.guard=false;return 'ガード！'}
+ if(s.guard){assist(s,'guard','ガード！');s.guard=false;return 'ガード！'}
  if(s.lives===1&&s.blessing){s.blessing=false;return '化石の力で ふっかつ！'}
  s.lives=Math.max(s.practice?1:0,s.lives-1);return '';
 }
@@ -213,4 +224,37 @@ function lab(a,b){
  <button data-creature="${id}">くわしく見る</button></article>`;
  screen('lab','<div class="lab-head"><button data-action="dex">‹ 図鑑</button><b>大きさくらべ</b><span>'+(diff?'全長の差　約 '+diff+' m':'ほぼ 同じ長さ！')+'</span></div><div class="pair">'+panel(a,b,'左')+panel(b,a,'右')+'</div><p class="lab-note">全長の目安を 同じ縮尺の線で 表したよ。絵は ポーズや 角度によって 見え方が ちがうよ。</p>');
  app.querySelectorAll('[data-side]').forEach(sel=>sel.onchange=()=>lab(...Array.from(app.querySelectorAll('[data-side]'),x=>Number(x.value))));
+}
+
+function assist(s,kind,message){
+ const field=$('.battle');
+ field.querySelector('.support')?.remove();
+ field.insertAdjacentHTML('beforeend','<div role="status" class="support '+kind+'">'+pic(s.ally??0)+'<b>'+message+'</b></div>');
+ const ally=field.querySelector('.ally');
+ if(ally&&!data.settings.reduce&&kind==='attack'){
+  ally.animate([{translate:'0 0'},{translate:'40vw -6vh',offset:.4},{translate:'0 0'}],{duration:650,easing:'ease-in-out'});
+ }
+}
+function stageAwards(s){
+ if(s.practice)return null;
+ const id=s.ally??0,log=record(id),index=s.stage.secret?'valley':s.stage.id;
+ const medals=journal().medals??={};
+ const previous=medals[index]||0;
+ const earned=1|(s.best>=5?2:0)|(s.mistakes===0?4:0);
+ const fresh=earned&~previous;
+ medals[index]=previous|earned;
+ const bonus=[1,2,4].filter(bit=>fresh&bit).length*5;
+ log.xp+=bonus;
+ return {id,earned,fresh,bonus,xp:log.xp-(s.startXP??(log.xp-bonus)),lv:level(id)};
+}
+function report(a){
+ if(!a)return '';
+ return '<section class="awards">'+pic(a.id)+'<div><b>'+creatures[a.id].name+'　Lv.'+a.lv+'　+'+a.xp+' XP</b><div>'+
+ ['クリア','5コンボ','ミスなし'].map((name,i)=>'<span class="'+(a.earned&(1<<i)?'won':'')+'">'+(a.fresh&(1<<i)?'✦ ':a.earned&(1<<i)?'✓ ':'◇ ')+name+'</span>').join('')+
+ '</div><small>'+(a.bonus?'初回ボーナス +'+a.bonus+' XP をふくむ':'初めてのメダルは 1こ +5 XP')+'</small></div></section>';
+}
+function medalRow(id){
+ const mask=journal().medals?.[id]||0;
+ if(!mask)return '';
+ return '<span class="medals" aria-label="メダル">'+[1,2,4].map(bit=>mask&bit?'★':'☆').join('')+'</span>';
 }

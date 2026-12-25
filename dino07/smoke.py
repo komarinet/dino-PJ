@@ -33,7 +33,7 @@ with sync_playwright() as pw:
  p.locator('[data-book="ally"]').click()
  assert e('journal().ally===2&&record(2).fav')
  e('start(stages[0]);answer(session.choice.find(n=>n!==1))')
- assert e('session.lives===3&&!session.guard')
+ assert e('session.lives===3&&!session.guard&&!!document.querySelector(".support.guard")')
  e('battle(false);answer(session.queue[0].answer)')
  assert e('record(2).xp===1')
  e('dex()')
@@ -120,3 +120,21 @@ with sync_playwright() as pw:
   p.set_viewport_size({'width':w,'height':h})
   assert e("!document.querySelector('#fullscreen').offsetWidth||document.querySelector('.lab-head span').getBoundingClientRect().right<=document.querySelector('#fullscreen').getBoundingClientRect().left")
  print('lab layout ok')
+
+ e("data.settings.reduce=true;journal().ally=1;start(stages[1]);session.groups=[{type:'boss',start:0,end:9,ids:Array(9).fill(2)}];session.events=[];battle(false)")
+ for i in range(9):
+  e("answer(session.queue[session.index].answer)")
+  if i==1: assert e("!!document.querySelector('.support.attack')")
+  if i<8:e("battle(false)")
+ e('finish()')
+ assert e('data.last.awards.bonus===15&&data.last.awards.xp===33&&journal().medals[2]===7')
+ p.screenshot(path='/tmp/award.png')
+ e("start(stages[1]);session.events=[]")
+ for i in range(9):
+  e("answer(session.queue[session.index].answer);if(session.index<9)battle(false)")
+ e("finish()")
+ assert e("data.last.awards.bonus===0&&data.last.awards.xp===18")
+ p.reload()
+ assert e('journal().medals[2]===7')
+ assert not errors,errors
+ print('support and persistent medals ok')
