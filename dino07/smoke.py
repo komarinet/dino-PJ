@@ -171,3 +171,21 @@ with sync_playwright() as pw:
  p.screenshot(path='/tmp/newhome.png')
  assert not errors,errors
  print('leader OK')
+
+ e('start(stages[0]);session.lives=1;battle(false)')
+ assert e("requestedBgm==='rally'&&audioPlayer.bgm.loop")
+ p.wait_for_function("audioPlayer.bgm.readyState>=2",timeout=3000)
+ e('session.lives=2;battle(false)')
+ assert e("requestedBgm.startsWith('stage_')")
+ print('awakening BGM loaded OK')
+
+ e('dex()')
+ for i in range(8):
+  e('creature('+str(i)+')')
+  p.locator('[data-book="roar"]').click(timeout=2500)
+  p.wait_for_function('playingCall.readyState>=2',timeout=3500)
+  assert e("playingCall.src.includes('call"+str(i)+".ogg')")
+  p.locator('.dex-modal [data-action="close"]').click(timeout=2500)
+  assert e('playingCall===null')
+ assert not errors,errors
+ print('all 8 calls decode')

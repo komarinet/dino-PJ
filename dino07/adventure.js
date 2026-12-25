@@ -114,12 +114,14 @@ function dossier(id){
  return '<section class="profile">'+scale+'<b>ゲームの力　Lv.'+lv+'　'+(lv===10?'MAX':rec.xp%20+'/20 XP')+'</b>'+
  stats.map((v,i)=>'<label>'+['こうげき','まもり','はやさ'][i]+'<progress max="10" value="'+v+'"></progress></label>').join('')+
  '<p>出会い '+rec.seen+'　げきは '+rec.wins+'</p><p>'+ability(id)+'<br>Lv.5から 2コンボ以上で +1</p><div class="actions">'+
- '<button data-book="roar">🔊 鳴き声</button><button data-book="fav">'+(rec.fav?'★':'☆')+' お気に入り</button>'+([0,1,2,3,4,5,6,7,16,19,20].includes(id)?'<button data-book="lead">'+((journal().lead||0)===id?'★ 主役':'主役にする')+'</button>':'')+'<button class="gold" data-book="ally">'+(journal().ally===id?'相棒だよ！':'相棒にする')+'</button></div></section>';
+ '<button data-book="roar">🔊 鳴き声（想像）</button><button data-book="fav">'+(rec.fav?'★':'☆')+' お気に入り</button>'+([0,1,2,3,4,5,6,7,16,19,20].includes(id)?'<button data-book="lead">'+((journal().lead||0)===id?'★ 主役':'主役にする')+'</button>':'')+'<button class="gold" data-book="ally">'+(journal().ally===id?'相棒だよ！':'相棒にする')+'</button></div></section>';
 }
 function bookAction(b){
  const id=Number(b.closest('[data-entry]').dataset.entry),r=record(id);
  if(b.dataset.book==='roar'){
-  audioCue('se',rank(id)===3?'boss_roar':[8,9,10].includes(id)?'ufo':'roar');
+  stopCall();
+  const sample=id===16?0:creatures[id].asset;
+  playingCall=playAudio('se',sample<8?'call'+sample:rank(id)===3?'boss_roar':[8,9,10].includes(id)?'ufo':'roar');
   if(!data.settings.reduce)$('.dex-art').animate([{scale:1},{scale:1.08},{scale:1}],500);
   return;
  }
@@ -185,7 +187,7 @@ function timeScore(s){
 function battleMusic(s){
  const awake=s.lives===1&&!s.practice;
  $('.battle').classList.toggle('awaken',awake);
- const song=awake?'finalboss':s.practice?'training':s.stage.type==='final'?(s.stage.id===17?'midboss':'finalboss'):'stage_'+s.scene;
+ const song=awake?'rally':s.practice?'training':s.stage.type==='final'?(s.stage.id===17?'midboss':'finalboss'):'stage_'+s.scene;
  if(requestedBgm!==song)audioCue('bgm',song);
 }
 // Normalized eye positions in the original, uncropped portraits.
@@ -301,4 +303,10 @@ function leadArt(id){
 function titleLead(){
  const id=journal().lead||0;
  return pic(id,'player title-lead');
+}
+
+let playingCall;
+function stopCall(){
+ playingCall?.pause();
+ playingCall=null;
 }
