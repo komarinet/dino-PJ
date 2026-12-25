@@ -124,3 +124,19 @@ body:not(.reduce) .awards .won:nth-child(3){animation-delay:.24s}}
 .view-dig .bones button{background:url(assets/fossil.webp) no-repeat;background-size:600% 100%;border-radius:0;box-shadow:none;border:none;padding:0;outline:1px solid #7395a077;outline-offset:-1px;opacity:1;min-width:0;touch-action:manipulation}
 .view-dig .bones button[aria-pressed=true]{background-color:#446258;outline:3px solid #ffcd69;outline-offset:-3px}
 .view-dig .bones.complete button{outline:none;filter:none}
+
+.screen.home{background:#142d35 url(assets/dawn.webp) center/cover}
+.screen.home:before{background:linear-gradient(90deg,#06101966,transparent 52%,#071722a6),linear-gradient(#07151d55,transparent 38%,#02091280)}
+.home .hero p{color:#fff4cb;text-shadow:0 2px 4px #000,0 0 9px #000}
+.home .hero img.title-lead{width:99%;height:clamp(108px,36vh,380px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 8px 5px #160e06bb);animation:none}
+.title-lead:not(.morph0,.morph19,.morph16),.leader img:not(.morph19,.morph16){transform:scaleX(-1)}
+.player.sprite.leader img{max-width:100%;width:100%;height:96%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 5px 5px #170e03aa)}
+.leader.pounce img{height:70%}.leader.ram img{height:88%}
+@media(prefers-reduced-motion:no-preference){
+body:not(.reduce) .player.leader.ram.attack img{animation:bash .62s both}
+body:not(.reduce) .player.leader.pounce.attack img{animation:leap .7s both}
+body:not(.reduce) .player.leader.swing.attack img{animation:sweepTail .66s both}
+}
+@keyframes bash{25%{rotate:7deg;translate:-6% 0}55%{translate:27% 0;rotate:-4deg}}
+@keyframes leap{38%{translate:14% -24%;rotate:-7deg}55%{translate:26% -5%;rotate:5deg}}
+@keyframes sweepTail{30%{rotate:-9deg}60%{rotate:6deg;translate:16% 0}}

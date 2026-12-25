@@ -26,7 +26,7 @@ function impact(s,g,q){
  const power=2+support+(s.combo>0&&s.combo%3===0?2:0)+(s.combo>0&&s.combo%5===0?3:0);
  if(!data.settings.reduce){
   s.freezeUntil=performance.now()+85;
-  if(s.combo&&s.combo%5===0)el.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="cutin">'+pic(s.ally||0)+'<strong>必殺！</strong></div>');
+  if(s.combo&&s.combo%5===0)el.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="cutin">'+pic(s.lead||0)+'<strong>必殺！</strong></div>');
  }
  // Enraged bosses block one bonus point, never the base hit.
  const damage=g.rage&&power>2?power-1:power;
@@ -87,6 +87,7 @@ function skillPower(s){
  return (bonus?2:0)+(level(id)>=5&&s.combo>=2?1:0);
 }
 function team(s){
+ s.lead=journal().lead||0;
  const id=s.ally=journal().ally;
  s.startXP=record(id).xp;
  s.guard=!s.practice&&[2,5].includes(id);
@@ -98,11 +99,11 @@ function loseHeart(s){
  s.lives=Math.max(s.practice?1:0,s.lives-1);return '';
 }
 function allyArt(s){
- return s.ally?'<aside class="ally">'+pic(s.ally)+'<b>Lv.'+level(s.ally)+(s.guard?' 🛡':'')+'</b></aside>':'';
+ return s.ally&&s.ally!==s.lead?'<aside class="ally">'+pic(s.ally)+'<b>Lv.'+level(s.ally)+(s.guard?' 🛡':'')+'</b></aside>':'';
 }
 function collection(){
  const n=creatures.filter(c=>data.dex.includes(c.id)).length;
- return '<div class="collection"><button class="lab-btn" data-action="lab">大きさくらべ</button><b>発見 '+n+' / '+creatures.length+'</b><progress value="'+n+'" max="'+creatures.length+'"></progress><span>相棒　'+creatures[journal().ally].name+'</span><span>'+(n===creatures.length?'🏆 黄金の図鑑':'全部そろうと 黄金の図鑑に！')+'</span></div>';
+ return '<div class="collection"><button class="lab-btn" data-action="lab">大きさくらべ</button><b>発見 '+n+' / '+creatures.length+'</b><progress value="'+n+'" max="'+creatures.length+'"></progress><span>主役　'+creatures[journal().lead||0].name+'</span><span>相棒　'+creatures[journal().ally].name+'</span><span>'+(n===creatures.length?'🏆 黄金の図鑑':'全部そろうと 黄金の図鑑に！')+'</span></div>';
 }
 function dossier(id){
  const rec=record(id),lv=level(id);
@@ -113,7 +114,7 @@ function dossier(id){
  return '<section class="profile">'+scale+'<b>ゲームの力　Lv.'+lv+'　'+(lv===10?'MAX':rec.xp%20+'/20 XP')+'</b>'+
  stats.map((v,i)=>'<label>'+['こうげき','まもり','はやさ'][i]+'<progress max="10" value="'+v+'"></progress></label>').join('')+
  '<p>出会い '+rec.seen+'　げきは '+rec.wins+'</p><p>'+ability(id)+'<br>Lv.5から 2コンボ以上で +1</p><div class="actions">'+
- '<button data-book="roar">🔊 鳴き声</button><button data-book="fav">'+(rec.fav?'★':'☆')+' お気に入り</button><button class="gold" data-book="ally">'+(journal().ally===id?'相棒だよ！':'相棒にする')+'</button></div></section>';
+ '<button data-book="roar">🔊 鳴き声</button><button data-book="fav">'+(rec.fav?'★':'☆')+' お気に入り</button>'+([0,1,2,3,4,5,6,7,16,19,20].includes(id)?'<button data-book="lead">'+((journal().lead||0)===id?'★ 主役':'主役にする')+'</button>':'')+'<button class="gold" data-book="ally">'+(journal().ally===id?'相棒だよ！':'相棒にする')+'</button></div></section>';
 }
 function bookAction(b){
  const id=Number(b.closest('[data-entry]').dataset.entry),r=record(id);
@@ -122,7 +123,7 @@ function bookAction(b){
   if(!data.settings.reduce)$('.dex-art').animate([{scale:1},{scale:1.08},{scale:1}],500);
   return;
  }
- if(b.dataset.book==='fav')r.fav=!r.fav;else journal().ally=id;
+ if(b.dataset.book==='lead')journal().lead=id;else if(b.dataset.book==='fav')r.fav=!r.fav;else journal().ally=id;
  save();const y=$('.dex-modal .panel').scrollTop;dex();creature(id);$('.dex-modal .panel').scrollTop=y;
 }
 
@@ -189,7 +190,7 @@ function battleMusic(s){
 }
 // Normalized eye positions in the original, uncropped portraits.
 function portraitArt(id){
- const eye=[[.843,.089],[.154,.07],[.245,.383],[.113,.096],[.088,.576],[.133,.456],[.182,.235],[.28,.186]][creatures[id].asset];
+ const eye=[[.882,.103],[.154,.07],[.245,.383],[.113,.096],[.088,.576],[.133,.456],[.182,.235],[.28,.186]][creatures[id].asset];
  if(!eye)return pic(id);
  return '<div class="living">'+pic(id)+'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="'+eye[0]*100+'" cy="'+eye[1]*100+'" rx="1.6" ry="1.7" /></svg></div>';
 }
@@ -291,4 +292,13 @@ function moveBone(button){
 }
 function hintBones(){
  modal('<h2>お手本</h2><img style="width:100%;max-height:44vh;object-fit:contain" src="assets/fossil.webp" alt="骨格のお手本"><button data-action="close">とじる</button>');
+}
+
+function leadArt(id){
+ const action=[2,5].includes(id)?'ram':[4,6,20].includes(id)?'swing':[1,3,7].includes(id)?'pounce':'bite';
+ return '<div class="player sprite leader '+action+'">'+pic(id)+'</div>';
+}
+function titleLead(){
+ const id=journal().lead||0;
+ return pic(id,'player title-lead');
 }

@@ -155,3 +155,19 @@ with sync_playwright() as pw:
  assert e("!document.querySelector('.bones.complete')&&journal().restored===2")
  assert not errors,errors
  print('fossil puzzle ok')
+
+ e("data.dex=[0,1,2,3,4,5,6,7];dex();creature(2)")
+ p.locator('[data-book="lead"]').click(timeout=2000)
+ p.reload()
+ assert e("journal().lead===2&&document.querySelector('.title-lead.morph2')!==null")
+ e("data.settings.reduce=true;start(stages[0]);session.scene=0;session.weather='clear';session.groups[0].ids[0]=6;battle(false)")
+ p.wait_for_timeout(200)
+ p.screenshot(path='/tmp/lead.png')
+ assert e("!!document.querySelector('.leader.ram .morph2')")
+ e("answer(1);home();resume()")
+ assert e("session.lead===2&&session.index===1")
+ e("journal().lead=0;home()")
+ p.wait_for_timeout(250)
+ p.screenshot(path='/tmp/newhome.png')
+ assert not errors,errors
+ print('leader OK')
