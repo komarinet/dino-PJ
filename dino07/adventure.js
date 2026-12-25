@@ -10,6 +10,7 @@ function enemyMeter(g){
 function styleFight(s,g){
  const el=$('.battle');
  delete s.freezeUntil;
+ if(s.stage.shore)el.classList.add('shore-fight');
  if(s.index===s.rival)el.classList.add('rival');
  if(!s.practice&&!s.encounters?.includes(s.index)){
   (s.encounters??=[]).push(s.index);
@@ -81,7 +82,7 @@ function impact(s,g,q){
 function journal(){return data.journal??={ally:0,entries:{}}}
 function record(id){return journal().entries[id]??={xp:0,seen:0,wins:0,fav:false}}
 function level(id){return Math.min(10,1+Math.floor(record(id).xp/20))}
-function rank(id){return [14,15,16,17,19,20].includes(id)?3:id>=6?2:1}
+function rank(id){return [14,15,16,17,19,20,21].includes(id)?3:id>=6?2:1}
 function ability(id){
  if([2,5].includes(id))return 'ミスを 1回 ガード';
  if([3,7].includes(id))return '5コンボごとに ♥ +1';
@@ -111,7 +112,7 @@ function allyArt(s){
 }
 function collection(){
  const n=creatures.filter(c=>data.dex.includes(c.id)).length;
- return '<div class="collection"><button class="lab-btn" data-action="lab">大きさくらべ</button><b>発見 '+n+' / '+creatures.length+'</b><progress value="'+n+'" max="'+creatures.length+'"></progress><span>主役　'+creatures[journal().lead||0].name+'</span><span>相棒　'+creatures[journal().ally].name+'</span><span>'+(n===creatures.length?'🏆 黄金の図鑑':'全部そろうと 黄金の図鑑に！')+'</span></div>';
+ return '<div class="collection"><button class="lab-btn" data-action="lab">大きさくらべ</button><b>発見 '+n+' / '+creatures.length+'</b><progress value="'+n+'" max="'+creatures.length+'"></progress><span>主役　'+creatures[journal().lead||0].name+'</span><span>相棒　'+creatures[journal().ally].name+'</span><span>'+(creatures.slice(0,21).every(c=>data.dex.includes(c.id))?'🏆 黄金の図鑑':'全部そろうと 黄金の図鑑に！')+'</span></div>';
 }
 function dossier(id){
  const rec=record(id),lv=level(id);
@@ -138,10 +139,13 @@ function bookAction(b){
 }
 
 function variants(){
+
  for(const [id,name,asset,detail] of [[19,'黄金のティラノ',0,'ひみつの谷の宝を守る、金色のティラノ。'],[20,'あまぐものスピノ',6,'雨の日に川から現れる、青いスピノサウルス。']]){
   creatures.push({id,name,asset,unlock:0,category:'rare',detail});
   creatureHeight.push(creatureHeight[asset]);
  }
+ creatures.push({id:21,name:'潮騒獣ガルネラ',category:'monster',asset:21,unlock:0,detail:'海の底で 貝がらを まとった 巨大なカニ。青く光る ハサミを 振り上げたら、大波が 来るぞ！'});
+ creatureHeight.push(82);
 }
 function expedition(s){
  if(s.practice)return;
@@ -151,7 +155,10 @@ function expedition(s){
   const t=history.find(x=>x.a===q.a&&x.b===q.b);
   if(t&&t.retry>score){score=t.retry;s.rival=i}
  });
- if(s.stage.secret){
+ if(s.stage.shore){
+  s.scene=1;s.weather='clear';s.rare=21;
+  s.groups=[{start:0,end:s.queue.length,type:'boss',ids:s.queue.map(()=>21)}];
+ }else if(s.stage.secret){
   s.rare=19;s.weather='sunset';
   s.groups=[{start:0,end:s.queue.length,type:'boss',ids:s.queue.map(()=>19)}];
  }else if(s.weather==='rain'&&s.rare===null&&s.stage.id>=3){
@@ -248,7 +255,7 @@ function assist(s,kind,message){
 }
 function stageAwards(s){
  if(s.practice)return null;
- const id=s.ally??0,log=record(id),index=s.stage.secret?'valley':s.stage.id;
+ const id=s.ally??0,log=record(id),index=s.stage.shore?'shore':s.stage.secret?'valley':s.stage.id;
  const medals=journal().medals??={};
  const previous=medals[index]||0;
  const earned=1|(s.best>=5?2:0)|(s.mistakes===0?4:0);

@@ -26,3 +26,20 @@
 canvas.skin16{filter:grayscale(.95) brightness(1.65) contrast(.93)!important}
 canvas.skin19{filter:sepia(1) saturate(3.6) brightness(1.25) drop-shadow(0 0 6px #ffbd42)!important}
 canvas.skin20{filter:sepia(.85) hue-rotate(150deg) saturate(2.8) drop-shadow(0 0 5px #49dcff)!important}
+
+.garunera{width:100%;height:auto;min-height:0;object-fit:contain;filter:drop-shadow(0 4px 4px #0019)}
+.enemy .garunera{height:82%;object-position:center bottom}
+.rage .garunera{filter:drop-shadow(0 0 10px #00e5ff) saturate(1.45)}
+.dexcard .garunera{height:clamp(60px,30vh,235px)}.locked .garunera{filter:brightness(0)}
+.dex-art .garunera{height:clamp(120px,46vh,360px)}.ally .garunera{max-height:16vh}
+.cutin .garunera,.support .garunera,.awards .garunera{width:20%;max-height:90px}
+.battle:has(.enemy .garunera) .field:after{content:'';position:absolute;inset:76% 0 0;pointer-events:none;background:linear-gradient(transparent,#19789577);border-bottom:2px solid #72dbf7}
+@media(prefers-reduced-motion:no-preference){body:not(.reduce) .arrival:has(.garunera) .enemyrow{animation:surface 1.15s both}}
+@keyframes surface{from{translate:0 85%;opacity:.25}65%{translate:0 -6%}}
+.view-dex:has(progress[value="22"][max="22"]) .dexcard{--edge:gold}
+
+.view-hunters header{padding-right:max(112px,env(safe-area-inset-right))}
+.shore-fight .landscape{background:url(assets/coast.webp) center/cover}
+.shore-fight .parallax{display:none}
+.shore-fight .enemy .garunera{height:88%}
+@media(max-height:360px){.view-hunters header button{font-size:12px;min-height:32px;padding:5px 8px}}

@@ -125,3 +125,34 @@ function previewHunter(id){
  }
  play(start);
 }
+
+let shoreSheet;
+function drawShore(time){
+ const units=document.getElementsByClassName('garunera');
+ if(!units.length)return;
+ if(!shoreSheet){
+  shoreSheet=new Image();
+  shoreSheet.src='assets/motion/garunera.webp';
+ }
+ if(!shoreSheet.naturalWidth)return;
+ const poses=[[0,0,623,506],[631,0,623,542],[0,631,580,620],[550,713,704,462]];
+ for(const canvas of units){
+  const enemy=canvas.closest('.enemy');
+  const phase=canvas.closest('.battle')?.dataset.phase;
+  const elapsed=time-animationStart;
+  let frame=0;
+  if(!data.settings.reduce&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   if(enemy?.classList.contains('striking')||enemy?.closest('.wounded'))frame=elapsed<190?2:3;
+   else if(enemy?.classList.contains('hit'))frame=elapsed<320?1:2;
+   else if(enemy&&phase==='travel')frame=Math.floor(elapsed/170)%2;
+   else if(enemy||canvas.closest('.dex-art'))frame=[0,0,1,0,0,2,2,0][Math.floor(time/390)%8];
+  }
+  if(frame===canvas.pose)continue;
+  canvas.pose=frame;
+  const [x,y,w,h]=poses[frame],ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,720,620);
+  ctx.save();
+  if(frame===2){ctx.beginPath();ctx.rect(0,0,720,620);ctx.rect(575,258,145,170);ctx.clip('evenodd')}
+  ctx.drawImage(shoreSheet,x,y,w,h,710-w,620-h,w,h);ctx.restore();
+ }
+}

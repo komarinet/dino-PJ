@@ -228,3 +228,32 @@ with sync_playwright() as pw:
  }""")
  assert count==162 and not errors,errors
  print('all 162 recordings decode')
+
+ e("journal().ally=2;data.settings.reduce=true;map()")
+ p.locator('[data-action="shore"]').click(timeout=2000)
+ p.wait_for_function("document.querySelector('.garunera')?.pose===0",timeout=3000)
+ e("data.settings.reduce=false;battle(false)")
+ p.wait_for_timeout(1200)
+ assert e("!document.querySelector('.hud-title').textContent.includes('STAGE 18')")
+ p.wait_for_function("document.querySelector('.garunera')?.pose===2",timeout=5000)
+ assert e("creatures.every((c,i)=>c.id===i)&&document.querySelector('.enemyname').textContent==='潮騒獣ガルネラ'")
+ p.screenshot(path='/tmp/shore.png')
+ e('answer(session.choice.find(n=>n!==session.queue[0].answer))')
+ p.wait_for_function("document.querySelector('.garunera')?.pose===3",timeout=1500)
+ e('data.settings.reduce=true;battle(false)')
+ for i in range(6):
+  e("answer(session.queue[session.index].answer);if(session.index<6)battle(false)")
+ e("finish()")
+ assert e("data.dex.includes(21)&&data.last.shore&&journal().medals.shore&&!canLead(21)")
+ e("data.dex=creatures.map(c=>c.id);home()")
+ for width,height in [(568,320),(844,390)]:
+  p.set_viewport_size({'width':width,'height':height})
+  p.locator('.pick-lead').click(timeout=2500)
+  for i in [0,1,3,6,16,19,20]:
+   p.locator('[data-hunter="'+str(i)+'"]').click(timeout=2500)
+   p.wait_for_function("document.querySelector('.specimen canvas')?.frameKey",timeout=3000)
+   assert e("document.querySelector('[data-select]').getBoundingClientRect().bottom<=innerHeight")
+  p.screenshot(path='/tmp/pick'+str(width)+'.png')
+  e('home()')
+ assert not errors,errors
+ print('shore, all seven leads and compact layout OK')
