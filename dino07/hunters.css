@@ -1,0 +1,28 @@
+.home .hero .pick-lead{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;border:1px solid #ffda8c;background:linear-gradient(120deg,#061d26f0,#183d41ed);padding:8px 14px;min-height:42px;color:#fff;line-height:1.25;font-size:clamp(12px,1.65vw,18px);box-shadow:0 4px 16px #0006}
+.pick-lead strong{color:#ffdc86}.home .hero img.title-lead{height:clamp(76px,31vh,336px)}
+.view-hunters{height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#051925ed,#06131cee),url(assets/dawn.webp) center/cover}
+.roster{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(1240px,100%);min-height:0;flex:1;margin:auto}
+.habitat{background:linear-gradient(#061622dc,transparent 45%,#061622ef),url(assets/dawn.webp) center/cover;border:1px solid #658680;border-radius:16px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;overflow:hidden}
+.habitat h2{margin:8px 12px;font-size:clamp(15px,2.4vw,30px);text-shadow:0 2px 4px #000}
+.specimen{min-height:0;display:grid;place-items:center;grid-template:100% / 100%}
+.specimen img,.specimen canvas{width:95%;height:100%;object-fit:contain;filter:drop-shadow(0 7px 5px #0009)}
+.specimen img:not(.morph0,.morph16,.morph19){transform:scaleX(-1)}
+.pick-info,.room-foot{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px;text-align:center;color:#ffe3a3;font-size:clamp(12px,1.55vw,18px)}
+.view-hunters .pick-info button,.view-hunters .room-foot button{min-height:34px;padding:6px 12px;font-size:inherit}
+.hunter-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:6px;min-height:0}
+.hunter-list button{border-radius:12px;padding:4px;min-width:0;min-height:0;position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;background:radial-gradient(ellipse at 50% 20%,#315665,#0d222e);font-size:clamp(10px,1.12vw,16px);line-height:1.1;white-space:normal}
+.hunter-list img{width:100%;height:100%;object-fit:contain}
+.hunter-list i{position:absolute;top:3px;left:4px;color:#091b26;background:#ffdc88;border-radius:4px;padding:2px 4px;font-style:normal}
+.hunter-list [aria-pressed=true]{box-shadow:inset 0 0 0 2px #f9cb74;border-color:#f9cb74}
+.view-hunters .undiscovered img[class]{filter:brightness(0) opacity(.72)!important}
+.room-foot{color:#c5d6d7;padding-bottom:0}
+@media(max-height:360px){.home .hero p:first-child{display:none}.home .hero .pick-lead{padding:5px;gap:4px;min-height:36px}.home .hero img.title-lead{height:27vh}.view-hunters{padding:6px}.roster{gap:6px}.room-foot{font-size:11px}.hunter-list button{font-size:9px}}
+
+.grew{position:absolute;bottom:24%;left:5%;font-size:clamp(12px,2vw,26px);color:#ffdd74;background:#132635ec;border:1px solid #ac8530;padding:6px 12px;border-radius:20px;z-index:9;pointer-events:none}
+
+.predator canvas,.specimen canvas{transform-origin:center bottom}
+.predator canvas.size0{scale:.79}.predator canvas.size1{scale:.9}
+.predator canvas.size3,.specimen canvas.size3{filter:drop-shadow(0 0 8px #ffca51)}
+canvas.skin16{filter:grayscale(.95) brightness(1.65) contrast(.93)!important}
+canvas.skin19{filter:sepia(1) saturate(3.6) brightness(1.25) drop-shadow(0 0 6px #ffbd42)!important}
+canvas.skin20{filter:sepia(.85) hue-rotate(150deg) saturate(2.8) drop-shadow(0 0 5px #49dcff)!important}

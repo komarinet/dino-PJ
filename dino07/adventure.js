@@ -52,14 +52,21 @@ function impact(s,g,q){
   const id=g.ids[s.index-g.start];
   const log=record(id);
   if(!g.hp||['double','triple'].includes(g.type))log.wins++;
-  const prev=level(s.ally??0);
+  const before=growth(s.lead??0),prev=level(s.ally??0);
   s.startXP??=record(s.ally??0).xp;
   if(s.index===s.rival&&s.firstCorrect){
    label='宿敵に 勝った！ +10 XP ';
    s.rivalWon=true; record(s.ally??0).xp+=10;
   }
   const ally=record(s.ally??0);
-  ally.xp+=s.firstCorrect?2:1;
+  const gain=s.firstCorrect?2:1;
+  ally.xp+=gain;
+  const lead=s.lead??0;
+  if(lead!==(s.ally??0)){
+   record(lead).xp+=gain;
+   (s.heroGains??={})[lead]=(s.heroGains[lead]||0)+gain;
+  }
+  if(growth(lead)>before)showGrowth(lead);
   if(s.combo&&s.combo%5===0&&[3,7].includes(s.ally)&&s.lives<3){
    s.lives++;assist(s,'heal','かいふく ♥ +1');audioCue('se','heal');
   }
@@ -88,7 +95,7 @@ function skillPower(s){
  return (bonus?2:0)+(level(id)>=5&&s.combo>=2?1:0);
 }
 function team(s){
- s.lead=journal().lead||0;
+ s.lead=selectedLead();
  const id=s.ally=journal().ally;
  s.startXP=record(id).xp;
  s.guard=!s.practice&&[2,5].includes(id);
@@ -115,7 +122,7 @@ function dossier(id){
  return '<section class="profile">'+scale+'<b>ゲームの力　Lv.'+lv+'　'+(lv===10?'MAX':rec.xp%20+'/20 XP')+'</b>'+
  stats.map((v,i)=>'<label>'+['こうげき','まもり','はやさ'][i]+'<progress max="10" value="'+v+'"></progress></label>').join('')+
  '<p>出会い '+rec.seen+'　げきは '+rec.wins+'</p><p>'+ability(id)+'<br>Lv.5から 2コンボ以上で +1</p><div class="actions">'+
- '<button data-book="roar">🔊 鳴き声（想像）</button><button data-book="fav">'+(rec.fav?'★':'☆')+' お気に入り</button>'+([0,1,2,3,4,5,6,7,16,19,20].includes(id)?'<button data-book="lead">'+((journal().lead||0)===id?'★ 主役':'主役にする')+'</button>':'')+'<button class="gold" data-book="ally">'+(journal().ally===id?'相棒だよ！':'相棒にする')+'</button></div></section>';
+ '<button data-book="roar">🔊 鳴き声（想像）</button><button data-book="fav">'+(rec.fav?'★':'☆')+' お気に入り</button>'+(canLead(id)?'<button data-book="lead">'+((journal().lead||0)===id?'★ 主役':'主役にする')+'</button>':'')+'<button class="gold" data-book="ally">'+(journal().ally===id?'相棒だよ！':'相棒にする')+'</button></div></section>';
 }
 function bookAction(b){
  const id=Number(b.closest('[data-entry]').dataset.entry),r=record(id);
@@ -126,7 +133,7 @@ function bookAction(b){
   if(!data.settings.reduce)$('.dex-art').animate([{scale:1},{scale:1.08},{scale:1}],500);
   return;
  }
- if(b.dataset.book==='lead')journal().lead=id;else if(b.dataset.book==='fav')r.fav=!r.fav;else journal().ally=id;
+ if(b.dataset.book==='lead')chooseLead(id);else if(b.dataset.book==='fav')r.fav=!r.fav;else journal().ally=id;
  save();const y=$('.dex-modal .panel').scrollTop;dex();creature(id);$('.dex-modal .panel').scrollTop=y;
 }
 
@@ -249,11 +256,11 @@ function stageAwards(s){
  medals[index]=previous|earned;
  const bonus=[1,2,4].filter(bit=>fresh&bit).length*5;
  log.xp+=bonus;
- return {id,earned,fresh,bonus,xp:log.xp-(s.startXP??(log.xp-bonus)),lv:level(id)};
+ return {id,heroes:s.heroGains,earned,fresh,bonus,xp:log.xp-(s.startXP??(log.xp-bonus)),lv:level(id)};
 }
 function report(a){
  if(!a)return '';
- return '<section class="awards">'+pic(a.id)+'<div><b>'+creatures[a.id].name+'　Lv.'+a.lv+'　+'+a.xp+' XP</b><div>'+
+ return Object.entries(a.heroes||{}).map(([n,g])=>'<p>主役　'+creatures[n].name+'　+'+g+' XP</p>').join('')+'<section class="awards">'+pic(a.id)+'<div><b>'+creatures[a.id].name+'　Lv.'+a.lv+'　+'+a.xp+' XP</b><div>'+
  ['クリア','5コンボ','ミスなし'].map((name,i)=>'<span class="'+(a.earned&(1<<i)?'won':'')+'">'+(a.fresh&(1<<i)?'✦ ':a.earned&(1<<i)?'✓ ':'◇ ')+name+'</span>').join('')+
  '</div><small>'+(a.bonus?'初回ボーナス +'+a.bonus+' XP をふくむ':'初めてのメダルは 1こ +5 XP')+'</small></div></section>';
 }

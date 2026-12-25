@@ -27,3 +27,7 @@ audio/voice/q_9x2.ogg
 audio/voice/q_9x6.ogg
 
 再開時は main の game.js、adventure.js、adventure.css とこの記録を確認。既存の保存キーを維持。dino07 で Python Playwright と Chromium を使い python smoke.py を実行。テストは新規ブラウザで行う。
+
+
+## v19
+ホームの「主役をえらぶ」から肉食恐竜を選択。hunters.js と hunters.css、assets/motion/hunter-*.webp で実装。主役も相棒も経験値を取得。同じ場合は1回分。旧セーブで条件外の主役はティラノへ戻す。Chromium で交代と再開を確認。
