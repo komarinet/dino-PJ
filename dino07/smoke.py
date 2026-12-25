@@ -138,3 +138,20 @@ with sync_playwright() as pw:
  assert e('journal().medals[2]===7')
  assert not errors,errors
  print('support and persistent medals ok')
+
+ e("museum()")
+ p.locator('[data-action="dig"]').click(timeout=2000)
+ e("journal().puzzle={tiles:[1,0,3,2,4,5],moves:0};dig()")
+ def swap(a,b):
+  for i in (a,b):p.locator('[data-bone="'+str(i)+'"]').click(timeout=2000)
+ swap(0,1)
+ p.reload()
+ e("dig()")
+ assert e("journal().puzzle.moves===1")
+ swap(2,3)
+ assert e("journal().restored===2&&!!document.querySelector('.bones.complete')")
+ p.screenshot(path='/tmp/puzzle.png')
+ p.locator('[data-action="mix"]').click(timeout=2000)
+ assert e("!document.querySelector('.bones.complete')&&journal().restored===2")
+ assert not errors,errors
+ print('fossil puzzle ok')

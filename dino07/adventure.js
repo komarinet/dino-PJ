@@ -258,3 +258,37 @@ function medalRow(id){
  if(!mask)return '';
  return '<span class="medals" aria-label="メダル">'+[1,2,4].map(bit=>mask&bit?'★':'☆').join('')+'</span>';
 }
+
+function dig(reset=false){
+ if(!data.fossils.length)return;
+ const j=journal();
+ if(reset||!j.puzzle){
+  const tiles=[0,1,2,3,4,5];
+  do{shuffle(tiles)}while(tiles.every((v,i)=>v===i));
+  j.puzzle={tiles,moves:0};
+  save();
+ }
+ const {tiles,moves}=j.puzzle;
+ const done=tiles.every((v,i)=>v===i);
+ const pieces=tiles.map((v,i)=>'<button data-bone="'+i+'" aria-pressed="false" aria-label="左から '+(i+1)+' 番目" style="background-position:'+v*20+'% center" '+(done?'disabled':'')+'></button>').join('');
+ screen('dig','<div class="dig-top"><button data-action="museum">‹ 博物館</button><b>化石パズル</b><span>'+moves+' 手</span></div>'+
+ '<div class="bones '+(done?'complete':'')+'">'+pieces+'</div><div class="dig-foot" aria-live="polite">'+
+ (done?'<b>🏆 復元成功！ ベスト '+j.restored+' 手</b><button data-action="mix">もう一度</button>':
+ '<span>2つ えらんで 入れかえよう！</span><button data-action="hint">お手本</button>')+'</div>');
+}
+function moveBone(button){
+ if(view!=='dig')return;
+ const selected=$('.bones [aria-pressed="true"]');
+ if(!selected||selected===button){button.setAttribute('aria-pressed',String(!selected));return}
+ const j=journal(),p=j.puzzle,a=+selected.dataset.bone,b=+button.dataset.bone;
+ [p.tiles[a],p.tiles[b]]=[p.tiles[b],p.tiles[a]];
+ p.moves++;
+ if(p.tiles.every((v,i)=>v===i)){
+  j.restored=Math.min(j.restored||Infinity,p.moves);
+  audioCue('se','fossil_get');
+ }
+ save();dig();
+}
+function hintBones(){
+ modal('<h2>お手本</h2><img style="width:100%;max-height:44vh;object-fit:contain" src="assets/fossil.webp" alt="骨格のお手本"><button data-action="close">とじる</button>');
+}

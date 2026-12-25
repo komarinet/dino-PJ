@@ -115,3 +115,12 @@ body:not(.reduce) .awards .won:nth-child(3){animation-delay:.24s}}
 .view-result .statrow b{white-space:nowrap}
 @media(max-width:900px){
 .awards{gap:6px;padding:7px}.awards small{font-size:11px}.awards span{font-size:12px;padding:4px}.awards b{font-size:14px}}
+
+.view-dig{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2vh;background:radial-gradient(ellipse at top,#28505b,#06121d)}
+.dig-top,.dig-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;width:min(94vw,174vh,1080px);font-size:clamp(13px,3.6vh,24px)}
+.dig-top{padding-right:106px}.dig-top span,.dig-foot b{color:#ffdc85}
+.view-dig button{min-height:34px;font-size:14px;padding:7px 12px}
+.bones{display:grid;grid-template-columns:repeat(6,1fr);width:min(94vw,174vh,1080px);aspect-ratio:3;background:#10222b;border:1px solid #baa477;border-radius:12px;overflow:hidden}
+.view-dig .bones button{background:url(assets/fossil.webp) no-repeat;background-size:600% 100%;border-radius:0;box-shadow:none;border:none;padding:0;outline:1px solid #7395a077;outline-offset:-1px;opacity:1;min-width:0;touch-action:manipulation}
+.view-dig .bones button[aria-pressed=true]{background-color:#446258;outline:3px solid #ffcd69;outline-offset:-3px}
+.view-dig .bones.complete button{outline:none;filter:none}
