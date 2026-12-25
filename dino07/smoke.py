@@ -39,3 +39,23 @@ with sync_playwright() as pw:
  p.screenshot(path='/tmp/dex.png')
  assert not errors,errors
  print('collection ok')
+
+ e("data.cleared=[1,2,3,4];data.fossils=[1,2,3,4];map()")
+ p.screenshot(path='/tmp/map.png')
+ p.locator('[data-chest="0"]').click(timeout=2500)
+ assert e('record(2).xp===21')
+ e('map()')
+ p.locator('[data-action="secret"]').click(timeout=2500)
+ assert e("session.rare===19 && session.stage.secret")
+ for i in range(6):
+  e("answer(session.queue[session.index].answer);if(session.index<6)battle(false)")
+ e('finish()')
+ assert e('data.dex.includes(19)&&!data.cleared.includes(18)&&data.fossils.length===4')
+ e('museum()')
+ assert e("!!document.querySelector('.museum-skeleton')")
+ e("data.attempts.push({id:'1x1',retries:3,firstCorrect:false});start(stages[0])")
+ assert e("session.rival===0")
+ e("answer(1)")
+ assert e('session.rivalWon')
+ assert not errors,errors
+ print('secret, chest, fossils, rival ok')

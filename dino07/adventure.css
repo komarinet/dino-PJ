@@ -28,4 +28,34 @@ body:not(.reduce) .knockout .enemy.hit img{animation:fallOut 1.1s both}
 .ally{position:absolute;bottom:2%;left:1%;width:15%;text-align:center;z-index:2;font-size:12px;color:#ffdc90;text-shadow:1px 2px #000}.ally img{display:block;width:100%;max-height:16vh;object-fit:contain;transform:scaleX(-1)}
 @media(prefers-reduced-motion:no-preference){body:not(.reduce) :is(.dex-art img,.ally){animation:inhale 3.3s infinite ease-in-out;transform-origin:bottom}}
 @keyframes inhale{50%{scale:1.015 1.04;translate:0 -2px}}
-.view-dex:has(progress[value="19"][max="19"]) .dexcard{--edge:gold;background:radial-gradient(#84642a,#241e18)}
+.view-dex:has(progress[value="21"][max="21"]) .dexcard{--edge:gold;background:radial-gradient(#84642a,#241e18)}
+
+img.morph19:not(.locked img){filter:sepia(1) saturate(4) brightness(1.22) drop-shadow(0 0 9px #ffae26)!important}
+img.morph20:not(.locked img){filter:sepia(.85) hue-rotate(150deg) saturate(3) drop-shadow(0 0 9px #68dadd)!important}
+.chapter h2{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.treasure,.map-hint button{min-height:28px;font-size:12px;padding:5px 10px;color:#ffe5ac;background:linear-gradient(#754923,#452814);border:1px solid #ffc475;border-radius:9px}
+.map-hint button{background:linear-gradient(120deg,#573466,#152a49);color:#ffdb92}
+.stage.next{box-shadow:inset 3px 0 #f8cc76,0 0 14px #f9bc4944}
+.wild{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.home>.wild{z-index:-1;background:radial-gradient(ellipse at 22% 40%,#d9f8ba24,transparent 48%),linear-gradient(0deg,#02121a,transparent 45%)}
+.wild i{position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe492;box-shadow:0 0 8px 2px #ffe29299;opacity:.66}
+.stars i{background:#d3eeff;box-shadow:0 0 6px #74daff}.embers i{box-shadow:0 0 6px 2px #ff5d18}
+.wild img{position:absolute;top:18%;width:10%;left:102%;filter:brightness(.25);opacity:.52}
+.giant .enemy img{scale:1.22;transform-origin:bottom}
+.rival .enemyname{background:#8a1b36;color:#fff0be}.rival .field{box-shadow:inset 0 0 40px #fe243133}
+.hero h1{color:#fff2c7;text-shadow:0 3px #977543,0 6px #473626,0 9px 24px #000}
+.zone1 span,.zone2 span{position:absolute;bottom:22%;left:0;right:0;height:10%;background:repeating-linear-gradient(177deg,transparent 0 8px,#cef3ff44 9px,transparent 10px);mask-image:linear-gradient(90deg,transparent,#000,transparent)}
+@media(prefers-reduced-motion:no-preference){
+body:not(.reduce) .wild img{animation:soar 21s -6s infinite linear}
+body:not(.reduce) .wild i{animation:drift 8s infinite alternate ease-in-out}
+body:not(.reduce) .wild span{animation:ripple 5s infinite alternate}
+body:not(.reduce) .weather-rain .wild{animation:storm 17s infinite}
+body:not(.reduce) .view-result .score:first-child{animation:zoomIn .7s}
+body:not(.reduce) .battle.awaken .player{animation:flare 1.4s infinite alternate}
+body:not(.reduce) .impact .player:after{content:'';position:absolute;bottom:0;left:5%;width:55%;height:18%;background:radial-gradient(ellipse,#e5bc80aa,transparent 70%);animation:slash .6s both}
+}
+@keyframes flare{to{filter:drop-shadow(0 0 20px #ff6a18) saturate(1.8)}}
+@keyframes storm{0%,86%,89%,100%{background:transparent}87%{background:#d3edff50}}
+@keyframes ripple{to{translate:5% 4%;opacity:.4}}
+@keyframes soar{0%{translate:0 0}40%{translate:-50vw -3vh}100%{translate:-120vw 6vh}}
+@keyframes drift{from{translate:-2vw 10vh;opacity:.15}to{translate:4vw -16vh;opacity:.9}}

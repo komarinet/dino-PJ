@@ -9,6 +9,12 @@ function enemyMeter(g){
 }
 function styleFight(s,g){
  const el=$('.battle');
+ if(s.index===s.rival)el.classList.add('rival');
+ if(!s.practice&&!s.encounters?.includes(s.index)){
+  (s.encounters??=[]).push(s.index);
+  record(g.ids[s.index-g.start]).seen++;
+ }
+ el.classList.toggle('giant',s.giant===s.index);
  el.classList.toggle('awaken',s.lives===1&&!s.practice);
  el.classList.toggle('rage',!!g.rage);
  if(g.type==='boss'&&s.index===g.start)el.classList.add('arrival');
@@ -31,9 +37,13 @@ function impact(s,g,q){
   g.end=next;label='げきは！ 次は むれだ！ ';
  }
  if(!s.practice){
-  const book=journal(), id=g.ids[s.index-g.start];
+  const id=g.ids[s.index-g.start];
   const log=record(id);
-  log.seen++; if(!g.hp||['double','triple'].includes(g.type))log.wins++;
+  if(!s.encounters?.includes(s.index)){(s.encounters??=[]).push(s.index);log.seen++} if(!g.hp||['double','triple'].includes(g.type))log.wins++;
+  if(s.index===s.rival&&s.firstCorrect){
+   label='宿敵に 勝った！ +10 XP ';
+   s.rivalWon=true; record(s.ally??0).xp+=10;
+  }
   const ally=record(s.ally??0);
   ally.xp+=s.firstCorrect?2:1;
   if(s.combo&&s.combo%5===0&&[3,7].includes(s.ally))s.lives=Math.min(3,s.lives+1);
@@ -46,7 +56,7 @@ function impact(s,g,q){
 function journal(){return data.journal??={ally:0,entries:{}}}
 function record(id){return journal().entries[id]??={xp:0,seen:0,wins:0,fav:false}}
 function level(id){return Math.min(10,1+Math.floor(record(id).xp/20))}
-function rank(id){return [14,15,16,17].includes(id)?3:id>=6?2:1}
+function rank(id){return [14,15,16,17,19,20].includes(id)?3:id>=6?2:1}
 function ability(id){
  if([2,5].includes(id))return 'ミスを 1回 ガード';
  if([3,7].includes(id))return '5コンボごとに ♥ +1';
@@ -96,4 +106,51 @@ function bookAction(b){
  }
  if(b.dataset.book==='fav')r.fav=!r.fav;else journal().ally=id;
  save();const y=$('.dex-modal .panel').scrollTop;dex();creature(id);$('.dex-modal .panel').scrollTop=y;
+}
+
+function variants(){
+ for(const [id,name,asset,detail] of [[19,'黄金のティラノ',0,'ひみつの谷の宝を守る、金色のティラノ。'],[20,'あまぐものスピノ',6,'雨の日に川から現れる、青いスピノサウルス。']]){
+  creatures.push({id,name,asset,unlock:0,category:'rare',detail});
+  creatureHeight.push(creatureHeight[asset]);
+ }
+}
+function expedition(s){
+ if(s.practice)return;
+ const history=stats();
+ let score=1;
+ s.queue.forEach((q,i)=>{
+  const t=history.find(x=>x.a===q.a&&x.b===q.b);
+  if(t&&t.retry>score){score=t.retry;s.rival=i}
+ });
+ if(s.stage.secret){
+  s.rare=19;s.weather='sunset';
+  s.groups=[{start:0,end:s.queue.length,type:'boss',ids:s.queue.map(()=>19)}];
+ }else if(s.weather==='rain'&&s.rare===null&&s.stage.id>=3){
+  const g=s.groups.find(x=>x.start>0&&x.type==='normal');
+  if(g){g.ids[0]=20;s.rare=20}
+ }
+ if(Math.random()<.08)s.giant=s.groups.find(x=>x.type==='normal')?.start;
+}
+function secret(){
+ if(data.cleared.includes(4))start({...stages[17],min:1,max:4,count:6,secret:true});
+}
+function treasure(i){
+ const area=stages.filter(s=>s.area===i);
+ const open=area.every(s=>data.cleared.includes(s.id));
+ const claimed=journal().chests?.includes(i);
+ return '<button class="treasure" data-chest="'+i+'" '+(!open||claimed?'disabled':'')+'>'+(claimed?'✓ 宝箱':open?'🎁 宝箱を あける':'🔒 あと '+area.filter(s=>!data.cleared.includes(s.id)).length)+' </button>';
+}
+function rewards(b){
+ const i=+b.dataset.chest;
+ if(journal().chests?.includes(i)||!stages.filter(s=>s.area===i).every(s=>data.cleared.includes(s.id)))return;
+ (journal().chests??=[]).push(i);
+ record(journal().ally).xp+=20;save();map();audioCue('se','fossil_get');
+ modal('<h2>宝箱を あけた！</h2><p>'+creatures[journal().ally].name+'　+20 XP</p><button data-action="close">やった！</button>');
+}
+function ecology(scene,weather){
+ const sky=weather==='night'?'stars':scene>=4?'embers':'pollen';
+ return '<div aria-hidden="true" class="wild '+sky+' zone'+scene+'">'+
+ '<img src="assets/creature7.webp" alt="">'+
+ Array.from({length:14},(_,i)=>'<i style="left:'+i*7+'%;top:'+((i*37)%94)+'%;animation-delay:-'+i*.71+'s"></i>').join('')+
+ '<span></span></div>';
 }
