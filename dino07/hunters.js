@@ -1,5 +1,5 @@
 'use strict';
-const hunters=[0,1,3,6,16,19,20,22,23,24];
+const hunters=[0,1,3,25,6,16,19,20,22,23,26,24,27];
 function canLead(id){
  return hunters.includes(id)&&(id===0||data.dex.includes(id));
 }
@@ -49,7 +49,7 @@ function showGrowth(id){
  $('.battle').insertAdjacentHTML('beforeend','<b class="grew">'+creatures[id].name+'　'+ageName(id)+' に成長！</b>');
 }
 
-const forms={1:1,3:3,6:6,20:6,22:3,23:1,24:6};
+const forms={1:1,3:3,6:6,20:6,22:3,23:1,24:6,25:25,26:25};
 let previewTick=0;
 function hunterCanvas(id){
  return '<canvas class="skin'+id+' size'+growth(id)+'" width="640" height="360" role="img" aria-label="'+creatures[id].name+'"></canvas>';
@@ -72,6 +72,8 @@ function hunterSprite(s){
 }
 // Bounding boxes include a shared ground line for each pose.
 const frames={
+ 25:[[9,0,835,217],[900,0,835,217],[9,222,835,219],[900,222,835,219],
+     [9,443,835,236],[900,431,835,248],[9,688,835,195],[900,684,835,199]],
  1:[[0,0,622,309],[628,0,625,309],[0,316,622,305],[628,316,625,305],
     [0,632,622,302],[628,624,625,310],[0,961,622,253],[628,961,625,265]],
  3:[[0,8,622,285],[628,8,625,285],[0,322,622,285],[628,322,625,285],
@@ -105,6 +107,9 @@ function drawHunter(canvas,id,action,elapsed,duration,fast=false){
   const [x,y,w,h]=frames[form][index],ratio=636/w;
   // The sail and raised snout share a few scanlines with the next pose.
   ctx.save();
+  if(form===25&&index===5){
+   ctx.beginPath();ctx.rect(0,0,640,360);ctx.rect(0,354-h*ratio,459,14);ctx.clip('evenodd');
+  }
   if(form===6){
    ctx.beginPath();ctx.rect(2,354-h*ratio,636,h*ratio);
    if(index===3)ctx.rect(430,354-21,206,22);

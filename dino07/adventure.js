@@ -87,6 +87,7 @@ function ability(id){
  id=blackForm(id)?.base??id;
  if([2,5].includes(id))return 'ミスを 1回 ガード';
  if([3,7].includes(id))return '5コンボごとに ♥ +1';
+ if(id===25)return '4コンボごとに +3';
  if(id===6)return '雨の日は ダメージ +2';
  return id===1?'2コンボごとに +2':'3コンボごとに +2';
 }
@@ -94,6 +95,7 @@ function skillPower(s){
  if(s.practice)return 0;
  const id=s.ally??0;
  const base=blackForm(id)?.base??id;
+ if(base===25)return (s.combo&&s.combo%4===0?3:0)+(level(id)>=5&&s.combo>=2?1:0);
  const bonus=base===6?s.weather==='rain':[2,3,5,7].includes(base)?false:s.combo&&s.combo%(base===1?2:3)===0;
  return (bonus?2:0)+(level(id)>=5&&s.combo>=2?1:0);
 }
@@ -119,6 +121,7 @@ function collection(){
 function dossier(id){
  const rec=record(id),lv=level(id);
  const lengths=bodyLength,mass=['約8t','約15kg','約6t','約3kg','約3t','約6t','約7t','約25kg'];
+ mass[25]='約6〜8t';
  const m=lengths[id], width=n=>100*n/Math.max(1.7,m);
  const scale=m?'<div class="scale">体重の目安　'+mass[id]+'<br>人の身長 1.7m<i style="width:'+width(1.7)+'%"></i>'+(id===7?'翼のはば':'全長')+' '+m+'m<i style="width:'+width(m)+'%"></i></div>':'';
  const stats=([ [9,6,5],[6,3,10],[7,10,4],[3,2,9],[7,8,3],[6,10,2],[10,5,5],[5,3,10] ][id]||[5+id%5,4+id%6,5+(id*3)%5]);
@@ -209,6 +212,7 @@ function battleMusic(s){
 }
 // Normalized eye positions in the original, uncropped portraits.
 function portraitArt(id){
+ if(blackForm(id))return pic(id);
  const eye=[[.882,.103],[.154,.07],[.245,.383],[.113,.096],[.088,.576],[.133,.456],[.182,.235],[.28,.186]][creatures[id].asset];
  if(!eye)return pic(id);
  return '<div class="living">'+pic(id)+'<svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="'+eye[0]*100+'" cy="'+eye[1]*100+'" rx="1.6" ry="1.7" /></svg></div>';
@@ -226,8 +230,9 @@ function fitPortrait(){
 }
 
 const bodyLength=[12,1.8,9,1,9,8,14,6];
+bodyLength[25]=12.5;
 function lab(a,b){
- const ids=bodyLength.map((_,i)=>i).filter(i=>i!==7&&data.dex.includes(i));
+ const ids=[0,1,2,3,4,5,6,25].filter(i=>data.dex.includes(i));
  if(ids.length<2){
   modal('<h2>大きさくらべ</h2><p>恐竜を 2しゅるい 発見すると、ならべて 見られるよ！</p><button data-action="close">とじる</button>');
   return;
