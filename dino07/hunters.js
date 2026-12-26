@@ -1,5 +1,5 @@
 'use strict';
-const hunters=[0,1,3,6,16,19,20];
+const hunters=[0,1,3,6,16,19,20,22,23,24];
 function canLead(id){
  return hunters.includes(id)&&(id===0||data.dex.includes(id));
 }
@@ -23,6 +23,7 @@ function leadButton(){
  return '<button class="pick-lead" data-action="hunters"><span>'+creatures[id].name+'　Lv.'+level(id)+'</span><strong>主役をえらぶ　›</strong></button>';
 }
 function unlockTip(id){
+ if(blackForm(id))return "化石を "+blackForm(id).count+"こ 集めよう";
  return {16:'ステージ3から まれに出会えるよ',19:'ひみつの谷を クリアしよう',20:'ステージ3から 雨の日に探そう'}[id]||'ステージ '+creatures[id].unlock+' を クリアしよう';
 }
 function hunterRoom(id=selectedLead()){
@@ -40,13 +41,15 @@ function hunterRoom(id=selectedLead()){
  </section><div class="hunter-list">${cards}</div></div>
  <div class="room-foot">主役は 肉食恐竜から えらぼう。相棒は 図鑑で かえられるよ。<button data-action="dex">図鑑へ</button></div>`);
  if(own)previewHunter(id);
+ const list=$('.hunter-list'),tile=$('[data-hunter="'+id+'"]');
+ if(tile.offsetTop+tile.offsetHeight>list.offsetTop+list.clientHeight)list.scrollTop=tile.offsetTop-list.offsetTop;
 }
 
 function showGrowth(id){
  $('.battle').insertAdjacentHTML('beforeend','<b class="grew">'+creatures[id].name+'　'+ageName(id)+' に成長！</b>');
 }
 
-const forms={1:1,3:3,6:6,20:6};
+const forms={1:1,3:3,6:6,20:6,22:3,23:1,24:6};
 let previewTick=0;
 function hunterCanvas(id){
  return '<canvas class="skin'+id+' size'+growth(id)+'" width="640" height="360" role="img" aria-label="'+creatures[id].name+'"></canvas>';

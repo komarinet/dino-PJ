@@ -1,0 +1,8 @@
+.gem-shelf{padding:12px 0;text-align:center;color:#ffe1a4}.gem-shelf h3{margin:0}.gem-shelf small{color:#b7ccd6}
+.gem-shelf>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.gem-shelf button{display:grid;gap:4px;justify-items:center;min-width:0;background:radial-gradient(ellipse at 50% 40%,#4f4840,#0d1821 80%);border-color:#987f4f;font-size:clamp(11px,1.6vw,18px);padding:8px 3px}
+.gem-shelf img{width:100%;height:clamp(64px,20vh,155px);object-fit:contain}
+.gem-shelf span{font-size:.9em;color:#ffda92}.gem-shelf .sealed{opacity:.83}.sealed img{filter:brightness(0)}
+canvas:is(.skin22,.skin23,.skin24){filter:grayscale(.85) sepia(.3) brightness(.56) contrast(1.3) drop-shadow(0 0 5px #ffc56a)!important}
+.hunter-list{overflow-y:auto;grid-template-rows:repeat(3,minmax(75px,1fr));grid-auto-rows:max(75px,32%);padding-right:4px}
+.hunter-list button:is([data-hunter="22"],[data-hunter="23"],[data-hunter="24"]){border-color:#c19050}

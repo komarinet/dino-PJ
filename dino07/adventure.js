@@ -68,7 +68,7 @@ function impact(s,g,q){
    (s.heroGains??={})[lead]=(s.heroGains[lead]||0)+gain;
   }
   if(growth(lead)>before)showGrowth(lead);
-  if(s.combo&&s.combo%5===0&&[3,7].includes(s.ally)&&s.lives<3){
+  if(s.combo&&s.combo%5===0&&[3,7,22].includes(s.ally)&&s.lives<3){
    s.lives++;assist(s,'heal','かいふく ♥ +1');audioCue('se','heal');
   }
   if(level(s.ally??0)>prev)assist(s,'level','Lv.'+level(s.ally??0)+' にアップ！');
@@ -84,6 +84,7 @@ function record(id){return journal().entries[id]??={xp:0,seen:0,wins:0,fav:false
 function level(id){return Math.min(10,1+Math.floor(record(id).xp/20))}
 function rank(id){return [14,15,16,17,19,20,21].includes(id)?3:id>=6?2:1}
 function ability(id){
+ id=blackForm(id)?.base??id;
  if([2,5].includes(id))return 'ミスを 1回 ガード';
  if([3,7].includes(id))return '5コンボごとに ♥ +1';
  if(id===6)return '雨の日は ダメージ +2';
@@ -92,7 +93,8 @@ function ability(id){
 function skillPower(s){
  if(s.practice)return 0;
  const id=s.ally??0;
- const bonus=id===6?s.weather==='rain':[2,3,5,7].includes(id)?false:s.combo&&s.combo%(id===1?2:3)===0;
+ const base=blackForm(id)?.base??id;
+ const bonus=base===6?s.weather==='rain':[2,3,5,7].includes(base)?false:s.combo&&s.combo%(base===1?2:3)===0;
  return (bonus?2:0)+(level(id)>=5&&s.combo>=2?1:0);
 }
 function team(s){
@@ -145,7 +147,7 @@ function variants(){
   creatureHeight.push(creatureHeight[asset]);
  }
  creatures.push({id:21,name:'潮騒獣ガルネラ',category:'monster',asset:21,unlock:0,detail:'海の底で 貝がらを まとった 巨大なカニ。青く光る ハサミを 振り上げたら、大波が 来るぞ！'});
- creatureHeight.push(82);
+ creatureHeight.push(82);registerBlackForms();
 }
 function expedition(s){
  if(s.practice)return;

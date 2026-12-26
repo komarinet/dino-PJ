@@ -164,7 +164,7 @@ with sync_playwright() as pw:
  e("home()")
  p.screenshot(path='/tmp/home19.png')
  p.locator('.pick-lead').click(timeout=2000)
- assert p.locator('[data-hunter]').count()==7
+ assert p.locator('[data-hunter]').count()==10
  p.locator('[data-hunter="19"]').click(timeout=2000)
  assert not p.locator('[data-select]').count()
  p.locator('[data-hunter="1"]').click(timeout=2000)
@@ -249,7 +249,7 @@ with sync_playwright() as pw:
  for width,height in [(568,320),(844,390)]:
   p.set_viewport_size({'width':width,'height':height})
   p.locator('.pick-lead').click(timeout=2500)
-  for i in [0,1,3,6,16,19,20]:
+  for i in [0,1,3,6,16,19,20,22,23,24]:
    p.locator('[data-hunter="'+str(i)+'"]').click(timeout=2500)
    p.wait_for_function("document.querySelector('.specimen canvas')?.frameKey",timeout=3000)
    assert e("document.querySelector('[data-select]').getBoundingClientRect().bottom<=innerHeight")
@@ -257,3 +257,20 @@ with sync_playwright() as pw:
   e('home()')
  assert not errors,errors
  print('shore, all seven leads and compact layout OK')
+
+ e("data.dex=[0];data.cleared=[];data.fossils=[];journal().lead=0;data.session=null;save()")
+ for count,expected in [(2,0),(3,1),(8,1),(9,2),(17,2),(18,3)]:
+  e("data.fossils=stages.slice(0,"+str(count)+").map(x=>x.id);save()")
+  p.reload()
+  assert e("data.dex.filter(id=>id>=22).length")==expected
+  assert e("grantForms().length===0")
+ e("museum()")
+ p.locator('.gem-shelf').scroll_into_view_if_needed()
+ p.screenshot(path='/tmp/gems.png')
+ p.locator('.gem-shelf [data-hunter="24"]').click(timeout=2500)
+ p.locator('[data-select="24"]').click(timeout=2500)
+ e("start(stages[0])")
+ p.wait_for_function("document.querySelector('.predator .skin24')?.frameKey",timeout=3000)
+ assert e("session.lead===24")
+ assert not errors,errors
+ print('black variants OK')
