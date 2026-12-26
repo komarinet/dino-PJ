@@ -274,3 +274,28 @@ with sync_playwright() as pw:
  assert e("session.lead===24")
  assert not errors,errors
  print('black variants OK')
+
+ e("data.settings.reduce=true;museum()")
+ p.locator('[data-action="case"]').click(timeout=2500)
+ p.wait_for_timeout(180)
+ p.screenshot(path='/tmp/display.png')
+ cv=p.locator('.case-stage canvas')
+ before=e('activeCase.yaw')
+ box=cv.bounding_box()
+ p.mouse.move(box['x']+50,box['y']+50)
+ p.mouse.down()
+ p.mouse.move(box['x']+400,box['y']+80,steps=6)
+ p.mouse.up()
+ assert abs(e('activeCase.yaw')-before)>2
+ for kind in ['tooth','leg','skull','body']:
+  p.locator('[data-part="'+kind+'"]').click()
+  p.locator('[data-spin="plus"]').click()
+  assert e('activeCase.zoom>1')
+  if kind=='skull':p.screenshot(path='/tmp/head.png')
+  p.locator('[data-spin="reset"]').click()
+  assert e('activeCase.yaw===0&&activeCase.zoom===1')
+ p.locator('[data-spin="auto"]').click()
+ p.wait_for_timeout(240)
+ assert e('activeCase.yaw>0')
+ assert not errors,errors
+ print('360 OK')
